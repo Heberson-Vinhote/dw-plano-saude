@@ -1,0 +1,10 @@
+# Usado com DBT_PROFILES_DIR=dbt_vida_plena (o Makefile já exporta).
+# DW_PATH permite gravar o .duckdb fora da pasta do projeto (ex.: disco local mais rápido).
+vida_plena:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DW_PATH', '../warehouse/vida_plena.duckdb') }}"
+      schema: main
+      threads: 4

@@ -1,0 +1,18 @@
+# Dados gerados (reproduzíveis com `make gerar`)
+data/raw/*.csv
+# Banco DuckDB e arquivos auxiliares
+warehouse/*.duckdb
+warehouse/*.duckdb.wal
+# Artefatos do dbt
+dbt_vida_plena/target/
+dbt_vida_plena/logs/
+dbt_vida_plena/dbt_packages/
+dbt_vida_plena/.user.yml
+logs/
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/

@@ -1,0 +1,91 @@
+version: 2
+
+models:
+  - name: audit_registros_rejeitados
+    description: "Trilha de auditoria de **tudo que foi descartado**: uma linha por registro de origem que não entrou em fatos ou dimensões, com a fonte e o motivo. Permite reconciliar origem = aceitos + rejeitados e comparar com o manifesto do gerador (B25). Guias rejeitadas aparecem uma vez na fonte `guias` (seus itens não são repetidos); a fonte `guia_itens` só traz rejeições do próprio item."
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["fonte", "chave_registro"]
+    columns:
+      - name: rejeicao_sk
+        description: "Chave substituta (md5 de fonte + chave_registro)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: fonte
+        description: "Tabela de origem do registro rejeitado."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["beneficiarios", "movimentacoes_plano", "guias", "guia_itens", "mensalidades"]
+      - name: chave_registro
+        description: "Chave natural do registro na origem (id_beneficiario, numero_guia, numero_guia-seq_item, id_mensalidade…)."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: motivo
+        description: "Motivo da rejeição (§2.4 do plano). Precedência quando há mais de um: beneficiário inexistente > beneficiário rejeitado > data inválida > fora do período > apresentação antes do atendimento."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - DEPENDENTE_ORFAO
+                  - BENEFICIARIO_REJEITADO
+                  - BENEFICIARIO_INEXISTENTE
+                  - DATA_INVALIDA
+                  - DATA_FORA_DO_PERIODO
+                  - APRESENTACAO_ANTES_ATENDIMENTO
+                  - GLOSA_MAIOR_QUE_APRESENTADO
+                  - VALOR_APRESENTADO_INVALIDO
+                  - QUANTIDADE_INVALIDA
+                  - VALOR_GLOSADO_INVALIDO
+                  - PAGAMENTO_INCONSISTENTE
+                  - GUIA_INEXISTENTE
+                  - MENSALIDADE_FORA_VIGENCIA
+                  - PLANO_INCOMPATIVEL_CONTRATO
+      - name: data_carga
+        description: "Data da execução que gerou a linha."
+        data_type: date
+
+  - name: audit_ajustes
+    description: "Trilha de auditoria de **tudo que foi corrigido** (o registro entrou, mas ajustado): duplicatas removidas (E01–E03; uma linha por cópia descartada) e dependentes com fim de cobertura herdado do titular (E04, R03)."
+    columns:
+      - name: ajuste_sk
+        description: "Chave substituta (md5 de fonte + chave_registro + motivo + número da cópia)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: fonte
+        description: "Tabela de origem do registro ajustado."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["beneficiarios", "guias", "guia_itens"]
+      - name: chave_registro
+        description: "Chave natural do registro ajustado."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: motivo
+        description: "Tipo de ajuste."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["DUPLICATA_BENEFICIARIO", "DUPLICATA_GUIA", "DUPLICATA_ITEM", "DEPENDENTE_SEM_TITULAR_ATIVO"]
+      - name: descricao
+        description: "Explicação legível do ajuste."
+        data_type: varchar
+      - name: valor_original
+        description: "Valor antes do ajuste, em texto (ex.: data de cancelamento nula)."
+        data_type: varchar
+      - name: valor_ajustado
+        description: "Valor depois do ajuste, em texto (ex.: data de cancelamento do titular)."
+        data_type: varchar
+      - name: data_carga
+        description: "Data da execução que gerou a linha."
+        data_type: date

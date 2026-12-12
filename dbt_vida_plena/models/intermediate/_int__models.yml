@@ -1,0 +1,281 @@
+version: 2
+
+models:
+  - name: int_beneficiarios__vigencia
+    description: "Vigência efetiva e destino de cada beneficiário. {{ doc('regra_r03') }} Dependente órfão (E05) é rejeitado; o ajuste do E04 fica marcado em fl_ajuste_fim_pelo_titular."
+    columns:
+      - name: id_beneficiario
+        description: "Beneficiário."
+        data_tests: [unique, not_null]
+      - name: data_fim_efetiva
+        description: "Fim efetivo da cobertura (R03)."
+      - name: fl_ajuste_fim_pelo_titular
+        description: "Verdadeiro quando o fim do dependente foi corrigido pelo cancelamento do titular (E04)."
+        data_tests: [not_null]
+      - name: fl_valido
+        description: "Verdadeiro se o beneficiário segue para as dimensões e fatos."
+        data_tests: [not_null]
+      - name: motivo_rejeicao
+        description: "Motivo da rejeição (nulo se válido)."
+    data_tests:
+      - expressao_verdadeira:
+          arguments:
+            expressao: "fl_valido = (motivo_rejeicao is null)"
+
+  - name: int_movimentacoes__validada
+    description: "Movimentações de plano com destino único; só as válidas (beneficiário válido e plano compatível com o contrato — R05) alimentam a SCD 2."
+    columns:
+      - name: id_movimentacao
+        description: "Movimentação."
+        data_tests: [unique, not_null]
+      - name: fl_valido
+        description: "Verdadeiro se a movimentação segue para a SCD 2."
+      - name: motivo_rejeicao
+        description: "Motivo da rejeição (nulo se válida)."
+
+  - name: int_beneficiarios__historico_plano
+    description: "SCD 2 por vigência (B12). {{ doc('decisao_scd2') }}"
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["id_beneficiario", "valido_de"]
+    columns:
+      - name: beneficiario_sk
+        description: "Chave substituta da versão (md5 de id_beneficiario + valido_de)."
+        data_tests: [unique, not_null]
+      - name: id_beneficiario
+        description: "Beneficiário."
+        data_tests:
+          - not_null
+          - vigencias_sem_sobreposicao:
+              arguments:
+                coluna_inicio: valido_de
+                coluna_fim: valido_ate
+          - uma_versao_atual:
+              arguments:
+                coluna_flag: fl_versao_atual
+      - name: cod_plano
+        description: "Plano da versão (rastreado — SCD 2)."
+        data_tests: [not_null]
+      - name: id_contrato
+        description: "Contrato da versão (rastreado — SCD 2)."
+        data_tests: [not_null]
+      - name: valido_de
+        description: "Início da versão."
+      - name: valido_ate
+        description: "Fim da versão (9999-12-31 na versão aberta)."
+      - name: numero_versao
+        description: "Ordem da versão (1 = inclusão)."
+      - name: fl_versao_atual
+        description: "Verdadeiro na versão aberta."
+
+  - name: int_guias__enriquecida
+    description: "Uma linha por guia com destino, versão point-in-time do beneficiário (R04), faixa etária na data do atendimento (R06) e flags de vigência e prestador. {{ doc('regra_r12') }}"
+    columns:
+      - name: numero_guia
+        description: "Guia."
+        data_tests: [unique, not_null]
+      - name: beneficiario_sk
+        description: "Versão da dim_beneficiario vigente no atendimento."
+        data_tests:
+          - not_null:
+              config:
+                where: "fl_valida"
+      - name: codigo_faixa
+        description: "Faixa RN 63 na data do atendimento."
+      - name: fl_valida
+        description: "Verdadeiro se a guia segue para o fato."
+      - name: motivo_rejeicao
+        description: "Motivo da rejeição da guia (nulo se válida)."
+    data_tests:
+      - expressao_verdadeira:
+          arguments:
+            expressao: "fl_valida = (motivo_rejeicao is null)"
+
+  - name: int_utilizacao__validada
+    description: "Item de guia com destino único — válido (fct_utilizacao) ou rejeitado (audit) — e as flags das regras R10–R15. {{ doc('regra_r13') }} {{ doc('regra_r14') }} {{ doc('regra_r15') }}"
+    columns:
+      - name: chave_item
+        description: "numero_guia + seq_item."
+        data_tests: [unique, not_null]
+      - name: fl_valido
+        description: "Verdadeiro se o item segue para fct_utilizacao."
+        data_tests: [not_null]
+      - name: motivo_rejeicao
+        description: "Motivo da rejeição (da guia ou do item)."
+      - name: fonte_rejeicao
+        description: "Onde a rejeição é registrada: 'guias' (herdada) ou 'guia_itens' (do item)."
+    data_tests:
+      - expressao_verdadeira:
+          arguments:
+            expressao: "fl_valido <> (motivo_rejeicao is not null)"
+      - expressao_verdadeira:
+          arguments:
+            expressao: "not fl_valido or (beneficiario_sk is not null and cod_plano is not null and data_atendimento is not null)"
+
+  - name: int_mensalidades__validada
+    description: "Mensalidade com destino único e regras financeiras. {{ doc('regra_r08') }} {{ doc('regra_r09') }}"
+    columns:
+      - name: id_mensalidade
+        description: "Mensalidade."
+        data_tests: [unique, not_null]
+      - name: dias_atraso
+        description: "Dias de atraso (nunca negativo)."
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments:
+                min_valor: 0
+      - name: fl_valida
+        description: "Verdadeiro se a mensalidade segue para fct_mensalidades."
+      - name: motivo_rejeicao
+        description: "Motivo da rejeição (nulo se válida)."
+    data_tests:
+      - expressao_verdadeira:
+          arguments:
+            expressao: "fl_valida = (motivo_rejeicao is null)"
+
+  - name: int_carteira__beneficiario_mes
+    description: "Beneficiário válido × competência em que está ativo (R01, R02), com a versão da SCD 2 e a faixa etária do mês."
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["id_beneficiario", "data_competencia"]
+    columns:
+      - name: id_beneficiario
+        description: "Beneficiário."
+        data_tests: [not_null]
+      - name: data_competencia
+        description: "1º dia da competência."
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments:
+                min_valor: "date '2024-01-01'"
+                max_valor: "date '2025-12-01'"
+      - name: beneficiario_sk
+        description: "Versão vigente no 1º dia do mês."
+        data_tests: [not_null]
+
+unit_tests:
+  - name: ut_vigencia_dependente_segue_titular
+    description: "R03 / E04 / E05: dependente sem cancelamento herda o do titular (com ajuste), dependente que saiu antes mantém a própria data e dependente sem titular é rejeitado."
+    model: int_beneficiarios__vigencia
+    given:
+      - input: ref('stg_origem__beneficiarios')
+        rows:
+          - {id_beneficiario: T1, tipo_vinculo: TITULAR, id_titular: null, uf: AM, data_adesao: 2020-01-01, data_cancelamento: 2024-05-31}
+          - {id_beneficiario: D1, tipo_vinculo: DEPENDENTE, id_titular: T1, uf: AM, data_adesao: 2020-01-01, data_cancelamento: null}
+          - {id_beneficiario: D2, tipo_vinculo: DEPENDENTE, id_titular: T1, uf: AM, data_adesao: 2020-01-01, data_cancelamento: 2024-03-31}
+          - {id_beneficiario: D3, tipo_vinculo: DEPENDENTE, id_titular: T9, uf: AM, data_adesao: 2020-01-01, data_cancelamento: null}
+      - input: ref('seed_ufs_regioes')
+        rows:
+          - {uf: AM, nome_uf: Amazonas, regiao: Norte}
+    expect:
+      rows:
+        - {id_beneficiario: T1, data_fim_efetiva: 2024-05-31, fl_ajuste_fim_pelo_titular: false, fl_valido: true, motivo_rejeicao: null}
+        - {id_beneficiario: D1, data_fim_efetiva: 2024-05-31, fl_ajuste_fim_pelo_titular: true, fl_valido: true, motivo_rejeicao: null}
+        - {id_beneficiario: D2, data_fim_efetiva: 2024-03-31, fl_ajuste_fim_pelo_titular: false, fl_valido: true, motivo_rejeicao: null}
+        - {id_beneficiario: D3, data_fim_efetiva: null, fl_ajuste_fim_pelo_titular: false, fl_valido: false, motivo_rejeicao: DEPENDENTE_ORFAO}
+
+  - name: ut_faixa_etaria_fronteiras
+    description: "B13 / R06: fronteiras 18/19 e 58/59, aniversário no próprio dia do atendimento, nascido em 29/02 (completa anos em 01/03 em ano não bissexto) e nascimento nulo (faixa 0 = NAO_INFORMADA)."
+    model: int_guias__enriquecida
+    given:
+      - input: ref('stg_origem__guias')
+        rows:
+          - {numero_guia: G1, id_beneficiario: B1, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2025-03-14, data_apresentacao: 2025-03-20, fl_data_atendimento_invalida: false}
+          - {numero_guia: G2, id_beneficiario: B1, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2025-03-15, data_apresentacao: 2025-03-20, fl_data_atendimento_invalida: false}
+          - {numero_guia: G3, id_beneficiario: B2, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2025-06-30, data_apresentacao: 2025-07-20, fl_data_atendimento_invalida: false}
+          - {numero_guia: G4, id_beneficiario: B2, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2025-07-01, data_apresentacao: 2025-07-20, fl_data_atendimento_invalida: false}
+          - {numero_guia: G5, id_beneficiario: B3, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2025-02-28, data_apresentacao: 2025-03-20, fl_data_atendimento_invalida: false}
+          - {numero_guia: G6, id_beneficiario: B3, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2025-03-01, data_apresentacao: 2025-03-20, fl_data_atendimento_invalida: false}
+          - {numero_guia: G7, id_beneficiario: B4, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2025-03-01, data_apresentacao: 2025-03-20, fl_data_atendimento_invalida: false}
+      - input: ref('int_beneficiarios__vigencia')
+        rows:
+          - {id_beneficiario: B1, data_nascimento: 2006-03-15, data_adesao: 2020-01-01, data_fim_efetiva: null, fl_valido: true}
+          - {id_beneficiario: B2, data_nascimento: 1966-07-01, data_adesao: 2020-01-01, data_fim_efetiva: null, fl_valido: true}
+          - {id_beneficiario: B3, data_nascimento: 1996-02-29, data_adesao: 2020-01-01, data_fim_efetiva: null, fl_valido: true}
+          - {id_beneficiario: B4, data_nascimento: null, data_adesao: 2020-01-01, data_fim_efetiva: null, fl_valido: true}
+      - input: ref('int_beneficiarios__historico_plano')
+        rows:
+          - {beneficiario_sk: S1, id_beneficiario: B1, cod_plano: VPE01, valido_de: 2020-01-01, valido_ate: 9999-12-31, numero_versao: 1}
+          - {beneficiario_sk: S2, id_beneficiario: B2, cod_plano: VPE01, valido_de: 2020-01-01, valido_ate: 9999-12-31, numero_versao: 1}
+          - {beneficiario_sk: S3, id_beneficiario: B3, cod_plano: VPE01, valido_de: 2020-01-01, valido_ate: 9999-12-31, numero_versao: 1}
+          - {beneficiario_sk: S4, id_beneficiario: B4, cod_plano: VPE01, valido_de: 2020-01-01, valido_ate: 9999-12-31, numero_versao: 1}
+      - input: ref('stg_origem__planos')
+        rows:
+          - {cod_plano: VPE01, segmentacao: AMB_HOSP_OBST}
+      - input: ref('stg_origem__prestadores')
+        rows:
+          - {id_prestador: P1, tipo_prestador: MEDICO}
+    expect:
+      rows:
+        - {numero_guia: G1, codigo_faixa: 1}
+        - {numero_guia: G2, codigo_faixa: 2}
+        - {numero_guia: G3, codigo_faixa: 9}
+        - {numero_guia: G4, codigo_faixa: 10}
+        - {numero_guia: G5, codigo_faixa: 3}
+        - {numero_guia: G6, codigo_faixa: 4}
+        - {numero_guia: G7, codigo_faixa: 0}
+
+  - name: ut_point_in_time_plano_vigente
+    description: "B14 / R04: atendimento na véspera e no dia da mudança de plano caem em versões diferentes; antes da adesão liga-se à 1ª versão e depois do fim efetivo à última (com flag de fora da vigência)."
+    model: int_guias__enriquecida
+    given:
+      - input: ref('stg_origem__guias')
+        rows:
+          - {numero_guia: G1, id_beneficiario: B1, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2024-06-30, data_apresentacao: 2024-07-10, fl_data_atendimento_invalida: false}
+          - {numero_guia: G2, id_beneficiario: B1, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2024-07-01, data_apresentacao: 2024-07-10, fl_data_atendimento_invalida: false}
+          - {numero_guia: G3, id_beneficiario: B1, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2024-02-15, data_apresentacao: 2024-03-10, fl_data_atendimento_invalida: false}
+          - {numero_guia: G4, id_beneficiario: B1, id_prestador: P1, tipo_guia: CONSULTA, data_atendimento: 2025-10-05, data_apresentacao: 2025-10-10, fl_data_atendimento_invalida: false}
+      - input: ref('int_beneficiarios__vigencia')
+        rows:
+          - {id_beneficiario: B1, data_nascimento: 1980-01-01, data_adesao: 2024-03-01, data_fim_efetiva: 2025-09-30, fl_valido: true}
+      - input: ref('int_beneficiarios__historico_plano')
+        rows:
+          - {beneficiario_sk: V1, id_beneficiario: B1, cod_plano: VPI01, valido_de: 2024-03-01, valido_ate: 2024-06-30, numero_versao: 1}
+          - {beneficiario_sk: V2, id_beneficiario: B1, cod_plano: VPI02, valido_de: 2024-07-01, valido_ate: 9999-12-31, numero_versao: 2}
+      - input: ref('stg_origem__planos')
+        rows:
+          - {cod_plano: VPI01, segmentacao: AMBULATORIAL}
+          - {cod_plano: VPI02, segmentacao: AMB_HOSP_OBST}
+      - input: ref('stg_origem__prestadores')
+        rows:
+          - {id_prestador: P1, tipo_prestador: MEDICO}
+    expect:
+      rows:
+        - {numero_guia: G1, beneficiario_sk: V1, cod_plano: VPI01, fl_atendimento_fora_vigencia: false}
+        - {numero_guia: G2, beneficiario_sk: V2, cod_plano: VPI02, fl_atendimento_fora_vigencia: false}
+        - {numero_guia: G3, beneficiario_sk: V1, cod_plano: VPI01, fl_atendimento_fora_vigencia: true}
+        - {numero_guia: G4, beneficiario_sk: V2, cod_plano: VPI02, fl_atendimento_fora_vigencia: true}
+
+  - name: ut_mensalidades_inadimplencia_e_atraso
+    description: "R09 / E06 / E19 / E20: em dia, nunca paga, parcial, atrasada e em duplicidade; cobrança depois do fim efetivo é rejeitada."
+    model: int_mensalidades__validada
+    given:
+      - input: ref('stg_origem__mensalidades')
+        rows:
+          - {id_mensalidade: M1, id_beneficiario: B1, data_competencia: 2025-03-01, data_vencimento: 2025-03-10, valor_emitido: 500.00, data_pagamento: 2025-03-08, valor_pago: 500.00}
+          - {id_mensalidade: M2, id_beneficiario: B1, data_competencia: 2025-04-01, data_vencimento: 2025-04-10, valor_emitido: 500.00, data_pagamento: null, valor_pago: 0}
+          - {id_mensalidade: M3, id_beneficiario: B1, data_competencia: 2025-05-01, data_vencimento: 2025-05-10, valor_emitido: 500.00, data_pagamento: 2025-05-09, valor_pago: 200.00}
+          - {id_mensalidade: M4, id_beneficiario: B1, data_competencia: 2025-06-01, data_vencimento: 2025-06-10, valor_emitido: 500.00, data_pagamento: 2025-07-25, valor_pago: 500.00}
+          - {id_mensalidade: M5, id_beneficiario: B1, data_competencia: 2025-07-01, data_vencimento: 2025-07-10, valor_emitido: 500.00, data_pagamento: 2025-07-10, valor_pago: 1000.00}
+          - {id_mensalidade: M6, id_beneficiario: B1, data_competencia: 2025-11-01, data_vencimento: 2025-11-10, valor_emitido: 500.00, data_pagamento: 2025-11-10, valor_pago: 500.00}
+      - input: ref('int_beneficiarios__vigencia')
+        rows:
+          - {id_beneficiario: B1, data_nascimento: 1980-01-01, data_adesao: 2020-01-01, data_fim_efetiva: 2025-10-31, fl_valido: true}
+      - input: ref('int_beneficiarios__historico_plano')
+        rows:
+          - {beneficiario_sk: V1, id_beneficiario: B1, cod_plano: VPE01, valido_de: 2020-01-01, valido_ate: 9999-12-31, numero_versao: 1}
+      - input: ref('stg_origem__tabela_precos')
+        rows:
+          - {cod_plano: VPE01, codigo_faixa: 7, vigencia_inicio: 2025-05-01, vigencia_fim: 2026-04-30, valor_mensalidade: 500.00}
+    expect:
+      rows:
+        - {id_mensalidade: M1, fl_inadimplente: false, fl_pago_com_atraso: false, fl_pago_a_maior: false, dias_atraso: 0, valor_em_aberto: 0.00, motivo_rejeicao: null}
+        - {id_mensalidade: M2, fl_inadimplente: true, fl_pago_com_atraso: false, fl_pago_a_maior: false, dias_atraso: 296, valor_em_aberto: 500.00, motivo_rejeicao: null}
+        - {id_mensalidade: M3, fl_inadimplente: true, fl_pago_com_atraso: false, fl_pago_a_maior: false, dias_atraso: 266, valor_em_aberto: 300.00, motivo_rejeicao: null}
+        - {id_mensalidade: M4, fl_inadimplente: false, fl_pago_com_atraso: true, fl_pago_a_maior: false, dias_atraso: 45, valor_em_aberto: 0.00, motivo_rejeicao: null}
+        - {id_mensalidade: M5, fl_inadimplente: false, fl_pago_com_atraso: false, fl_pago_a_maior: true, dias_atraso: 0, valor_em_aberto: 0.00, motivo_rejeicao: null}
+        - {id_mensalidade: M6, fl_inadimplente: false, fl_pago_com_atraso: false, fl_pago_a_maior: false, dias_atraso: 0, valor_em_aberto: 0.00, motivo_rejeicao: MENSALIDADE_FORA_VIGENCIA}

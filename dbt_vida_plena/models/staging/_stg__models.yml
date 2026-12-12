@@ -1,0 +1,519 @@
+version: 2
+
+models:
+  - name: stg_origem__planos
+    description: "Planos da origem tipados e padronizados (1 linha por cod_plano)."
+    columns:
+      - name: cod_plano
+        description: "Código do plano (chave natural)."
+        data_tests: [unique, not_null]
+      - name: nome_plano
+        description: "Nome comercial do plano."
+      - name: registro_ans
+        description: "Registro do plano na ANS (9 dígitos fictícios)."
+      - name: segmentacao
+        description: "Segmentação assistencial."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["AMBULATORIAL", "AMB_HOSP_OBST"]
+      - name: acomodacao
+        description: "Padrão de acomodação na internação."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["NAO_SE_APLICA", "ENFERMARIA", "APARTAMENTO"]
+      - name: abrangencia
+        description: "Abrangência geográfica."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["MUNICIPAL", "ESTADUAL", "NACIONAL"]
+      - name: tipo_contratacao
+        description: "Tipo de contratação."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["INDIVIDUAL", "COLETIVO_EMPRESARIAL", "COLETIVO_ADESAO"]
+      - name: data_inicio_comercializacao
+        description: "Início da comercialização do plano."
+
+  - name: stg_origem__tabela_precos
+    description: "Preços da mensalidade por plano, faixa RN 63 e vigência (chave composta cod_plano + codigo_faixa + vigencia_inicio)."
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["cod_plano", "codigo_faixa", "vigencia_inicio"]
+    columns:
+      - name: cod_plano
+        description: "Plano."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_origem__planos')
+                field: cod_plano
+      - name: codigo_faixa
+        description: "Faixa etária RN 63 (1 a 10)."
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments:
+                min_valor: 1
+                max_valor: 10
+      - name: vigencia_inicio
+        description: "Início da vigência do preço (1º de maio)."
+        data_tests: [not_null]
+      - name: vigencia_fim
+        description: "Fim da vigência do preço."
+        data_tests: [not_null]
+      - name: valor_mensalidade
+        description: "Preço mensal da faixa, em R$."
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments:
+                min_valor: 1
+                max_valor: 20000
+
+  - name: stg_origem__empresas
+    description: "Empresas e entidades contratantes com CNPJ só com dígitos, UF maiúscula e nomes sem espaços duplos (E17)."
+    columns:
+      - name: cnpj
+        description: "CNPJ (14 dígitos, sem máscara)."
+        data_tests:
+          - unique
+          - not_null
+          - expressao_verdadeira:
+              arguments:
+                expressao: "length(cnpj) = 14"
+      - name: razao_social
+        description: "Razão social padronizada."
+      - name: nome_fantasia
+        description: "Nome fantasia."
+      - name: porte
+        description: "Porte da empresa."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["MEI", "PEQUENA", "MEDIA", "GRANDE"]
+      - name: setor
+        description: "Setor econômico (ASSOCIATIVO para entidades de adesão)."
+      - name: uf
+        description: "UF da sede."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('seed_ufs_regioes')
+                field: uf
+      - name: municipio
+        description: "Município da sede."
+      - name: fl_texto_padronizado
+        description: "Verdadeiro se o staging alterou algum texto da linha (E17)."
+
+  - name: stg_origem__contratos
+    description: "Contratos tipados (1 linha por id_contrato)."
+    columns:
+      - name: id_contrato
+        description: "Identificador do contrato."
+        data_tests: [unique, not_null]
+      - name: tipo_contratacao
+        description: "Tipo de contratação."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["INDIVIDUAL", "COLETIVO_EMPRESARIAL", "COLETIVO_ADESAO"]
+      - name: cnpj_contratante
+        description: "CNPJ da empresa contratante (nulo no individual)."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_origem__empresas')
+                field: cnpj
+      - name: data_inicio
+        description: "Início do contrato."
+        data_tests: [not_null]
+      - name: data_fim
+        description: "Fim do contrato (nulo se ativo)."
+      - name: status
+        description: "Situação do contrato."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["ATIVO", "CANCELADO"]
+
+  - name: stg_origem__beneficiarios
+    description: "Beneficiários deduplicados (E01: fica a data_atualizacao mais recente) e padronizados (E17). Único modelo que guarda o CPF completo; as camadas seguintes usam cpf_mascarado."
+    columns:
+      - name: id_beneficiario
+        description: "Identificador do beneficiário (chave natural)."
+        data_tests: [unique, not_null]
+      - name: cpf
+        description: "CPF só com dígitos (não sai do staging)."
+        data_tests:
+          - unique
+          - not_null
+          - expressao_verdadeira:
+              arguments:
+                expressao: "length(cpf) = 11"
+      - name: cpf_mascarado
+        description: "CPF mascarado (***.456.789-**)."
+        data_tests: [not_null]
+      - name: nome
+        description: "Nome sem espaços duplicados."
+      - name: sexo
+        description: "Sexo padronizado (M/F)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["M", "F"]
+      - name: data_nascimento
+        description: "Data de nascimento (nula em E18)."
+      - name: uf
+        description: "UF de residência (maiúscula, 2 letras)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('seed_ufs_regioes')
+                field: uf
+      - name: municipio
+        description: "Município de residência."
+      - name: tipo_vinculo
+        description: "TITULAR ou DEPENDENTE."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["TITULAR", "DEPENDENTE"]
+      - name: id_titular
+        description: "Titular do dependente (nulo no titular)."
+      - name: grau_parentesco
+        description: "Parentesco do dependente com o titular."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CONJUGE", "FILHO", "ENTEADO", "AGREGADO"]
+      - name: id_contrato
+        description: "Contrato do beneficiário."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_origem__contratos')
+                field: id_contrato
+      - name: data_adesao
+        description: "Adesão (sempre dia 1 — R01)."
+        data_tests:
+          - not_null
+          - expressao_verdadeira:
+              arguments:
+                expressao: "day(data_adesao) = 1"
+      - name: data_cancelamento
+        description: "Cancelamento informado pela origem (sempre último dia do mês — R01; pode vir nulo por erro, E04)."
+        data_tests:
+          - expressao_verdadeira:
+              arguments:
+                expressao: "data_cancelamento is null or data_cancelamento = last_day(data_cancelamento)"
+      - name: motivo_cancelamento
+        description: "Motivo do cancelamento."
+      - name: data_atualizacao
+        description: "Última atualização do cadastro na origem (usada na deduplicação)."
+      - name: qtd_linhas_origem
+        description: "Quantas linhas o id tinha na origem (> 1 = duplicata E01)."
+      - name: fl_texto_padronizado
+        description: "Verdadeiro se o staging alterou CPF, nome, sexo ou UF (E17)."
+
+  - name: stg_origem__movimentacoes_plano
+    description: "Movimentações de plano (inclusão e mudança) tipadas."
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["id_beneficiario", "data_inicio_vigencia"]
+    columns:
+      - name: id_movimentacao
+        description: "Identificador da movimentação."
+        data_tests: [unique, not_null]
+      - name: id_beneficiario
+        description: "Beneficiário."
+        data_tests: [not_null]
+      - name: cod_plano
+        description: "Plano que passa a valer."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_origem__planos')
+                field: cod_plano
+      - name: data_inicio_vigencia
+        description: "Início de vigência (dia 1 — R01)."
+        data_tests:
+          - not_null
+          - expressao_verdadeira:
+              arguments:
+                expressao: "day(data_inicio_vigencia) = 1"
+      - name: tipo_movimento
+        description: "INCLUSAO ou MUDANCA_PLANO."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["INCLUSAO", "MUDANCA_PLANO"]
+
+  - name: stg_origem__prestadores
+    description: "Rede credenciada padronizada (E17). O documento do prestador fica só no staging."
+    columns:
+      - name: id_prestador
+        description: "Identificador do prestador."
+        data_tests: [unique, not_null]
+      - name: cnpj_cpf
+        description: "CNPJ (14) ou CPF (11 dígitos, médicos)."
+        data_tests:
+          - unique
+          - expressao_verdadeira:
+              arguments:
+                expressao: "length(cnpj_cpf) = case when tipo_prestador = 'MEDICO' then 11 else 14 end"
+      - name: nome
+        description: "Nome do prestador."
+      - name: tipo_prestador
+        description: "Tipo de prestador."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["HOSPITAL", "CLINICA", "LABORATORIO", "CENTRO_DIAGNOSTICO", "MEDICO"]
+      - name: especialidade
+        description: "Especialidade (médicos e clínicas)."
+      - name: uf
+        description: "UF do prestador."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('seed_ufs_regioes')
+                field: uf
+      - name: municipio
+        description: "Município do prestador."
+      - name: data_credenciamento
+        description: "Entrada na rede."
+        data_tests: [not_null]
+      - name: data_descredenciamento
+        description: "Saída da rede (nula se ativo)."
+      - name: fl_texto_padronizado
+        description: "Verdadeiro se o staging alterou documento, nome ou UF (E17)."
+
+  - name: stg_origem__procedimentos
+    description: "Catálogo TUSS fictício tipado."
+    columns:
+      - name: cod_tuss
+        description: "Código TUSS fictício de 8 dígitos."
+        data_tests:
+          - unique
+          - not_null
+          - expressao_verdadeira:
+              arguments:
+                expressao: "regexp_matches(cod_tuss, '^[0-9]{8}$')"
+      - name: descricao
+        description: "Descrição do procedimento."
+      - name: grupo
+        description: "Grupo do procedimento."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CONSULTA", "EXAME", "TERAPIA", "INTERNACAO", "CIRURGIA"]
+      - name: subgrupo
+        description: "Subgrupo."
+      - name: valor_referencia
+        description: "Valor de referência da tabela da operadora."
+
+  - name: stg_origem__guias
+    description: "Guias deduplicadas (E03) e tipadas; datas que não convertem ficam nulas e marcadas (E12)."
+    columns:
+      - name: numero_guia
+        description: "Número da guia (chave natural)."
+        data_tests: [unique, not_null]
+      - name: id_beneficiario
+        description: "Beneficiário atendido (pode não existir — E14)."
+      - name: id_prestador
+        description: "Prestador executante (pode não existir — E15)."
+      - name: tipo_guia
+        description: "Tipo de guia TISS."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CONSULTA", "SP_SADT", "INTERNACAO", "HONORARIO"]
+      - name: carater_atendimento
+        description: "Caráter do atendimento."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["ELETIVO", "URGENCIA"]
+      - name: data_atendimento
+        description: "Data do atendimento (nula se inválida na origem)."
+      - name: data_alta
+        description: "Alta (só internação)."
+      - name: data_apresentacao
+        description: "Data em que o prestador apresentou a conta."
+      - name: data_atendimento_origem
+        description: "Texto original da data de atendimento (para auditoria do E12)."
+      - name: fl_data_atendimento_invalida
+        description: "Verdadeiro quando a data de atendimento não converte para data."
+      - name: qtd_linhas_origem
+        description: "Quantas linhas a guia tinha na origem (> 1 = duplicata E03)."
+
+  - name: stg_origem__guia_itens
+    description: "Itens das guias deduplicados (E02) e tipados."
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["numero_guia", "seq_item"]
+    columns:
+      - name: chave_item
+        description: "numero_guia + seq_item (chave natural do item)."
+        data_tests: [unique, not_null]
+      - name: numero_guia
+        description: "Guia do item."
+        data_tests: [not_null]
+      - name: seq_item
+        description: "Sequência do item na guia."
+        data_tests: [not_null]
+      - name: cod_tuss
+        description: "Procedimento cobrado (pode não existir — E15)."
+      - name: quantidade
+        description: "Quantidade cobrada."
+      - name: valor_apresentado
+        description: "Valor apresentado pelo prestador."
+      - name: valor_glosado
+        description: "Valor glosado pela operadora."
+      - name: motivo_glosa
+        description: "Motivo da glosa."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('seed_motivos_glosa')
+                field: codigo
+      - name: status_item
+        description: "PAGO ou A_PAGAR."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PAGO", "A_PAGAR"]
+      - name: data_pagamento
+        description: "Data do pagamento ao prestador."
+      - name: valor_pago
+        description: "Valor pago ao prestador."
+      - name: qtd_linhas_origem
+        description: "Quantas linhas o item tinha na origem (> 1 = duplicata E02)."
+
+  - name: stg_origem__mensalidades
+    description: "Mensalidades tipadas (competência AAAA-MM vira data do 1º dia)."
+    columns:
+      - name: id_mensalidade
+        description: "Identificador da mensalidade."
+        data_tests: [unique, not_null]
+      - name: id_fatura
+        description: "Fatura (contrato + competência)."
+        data_tests: [not_null]
+      - name: id_contrato
+        description: "Contrato faturado."
+      - name: id_beneficiario
+        description: "Beneficiário cobrado."
+        data_tests: [not_null]
+      - name: competencia
+        description: "Competência no formato AAAA-MM."
+      - name: data_competencia
+        description: "1º dia da competência."
+        data_tests: [not_null]
+      - name: data_emissao
+        description: "Emissão do boleto."
+      - name: data_vencimento
+        description: "Vencimento (dia 10 da competência — R08)."
+        data_tests:
+          - not_null
+          - expressao_verdadeira:
+              arguments:
+                expressao: "data_vencimento = data_competencia + 9"
+      - name: valor_emitido
+        description: "Valor cobrado."
+      - name: data_pagamento
+        description: "Data do pagamento (nula se não pago)."
+      - name: valor_pago
+        description: "Valor pago (0 se não pago)."
+
+  - name: stg_controle__casos_borda_esperados
+    description: "Manifesto do gerador: quantidade exata de cada caso de borda (base das reconciliações)."
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["fonte", "motivo"]
+    columns:
+      - name: caso
+        description: "Código do caso de borda (E01 a E20)."
+      - name: fonte
+        description: "Arquivo de origem afetado."
+      - name: motivo
+        description: "Motivo de rejeição/ajuste ou rótulo da sinalização."
+      - name: tratamento
+        description: "REJEITAR, AJUSTAR, SINALIZAR ou PADRONIZAR."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["REJEITAR", "AJUSTAR", "SINALIZAR", "PADRONIZAR"]
+      - name: qtd_esperada
+        description: "Quantidade exata injetada."
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 1
+
+  - name: stg_controle__carteira_esperada
+    description: "Manifesto do gerador: ativos, entradas e saídas esperados por competência."
+    columns:
+      - name: competencia
+        description: "Competência AAAA-MM."
+        data_tests: [unique, not_null]
+      - name: data_competencia
+        description: "1º dia da competência."
+      - name: qtd_ativos_esperados
+        description: "Beneficiários ativos esperados."
+      - name: qtd_entradas_esperadas
+        description: "Adesões esperadas no mês."
+      - name: qtd_saidas_esperadas
+        description: "Saídas esperadas no mês (último mês ativo)."
+
+unit_tests:
+  - name: ut_beneficiarios_dedupe_mantem_atualizacao_mais_recente
+    description: "B10(a) / E01: com duas linhas do mesmo id, fica a de data_atualizacao mais recente (endereço novo) e qtd_linhas_origem = 2."
+    model: stg_origem__beneficiarios
+    given:
+      - input: source('origem', 'beneficiarios')
+        format: sql
+        rows: |
+          select 'B000001' as id_beneficiario, '12345678901' as cpf, 'Ana Souza' as nome, 'F' as sexo, '1990-05-10' as data_nascimento, 'AM' as uf, 'Parintins' as municipio, 'TITULAR' as tipo_vinculo, null as id_titular, null as grau_parentesco, 'C00001' as id_contrato, '2020-01-01' as data_adesao, null as data_cancelamento, null as motivo_cancelamento, '2024-01-15' as data_atualizacao
+          union all
+          select 'B000001', '12345678901', 'Ana Souza', 'F', '1990-05-10', 'AM', 'Manaus', 'TITULAR', null, null, 'C00001', '2020-01-01', null, null, '2025-06-20'
+          union all
+          select 'B000002', '98765432100', 'Rui Lima', 'M', '1985-01-01', 'PA', 'Belém', 'TITULAR', null, null, 'C00002', '2021-03-01', null, null, '2023-02-01'
+    expect:
+      rows:
+        - {id_beneficiario: B000001, municipio: Manaus, qtd_linhas_origem: 2}
+        - {id_beneficiario: B000002, municipio: Belém, qtd_linhas_origem: 1}
+
+  - name: ut_beneficiarios_padroniza_texto
+    description: "B10(b) / E17: sexo ('m', 'Masculino', 'fem') vira M/F, UF (' am ') vira AM, CPF perde a máscara e o nome perde espaços duplos."
+    model: stg_origem__beneficiarios
+    given:
+      - input: source('origem', 'beneficiarios')
+        format: sql
+        rows: |
+          select 'B1' as id_beneficiario, '123.456.789-01' as cpf, 'Ana  Souza' as nome, 'm' as sexo, '1990-05-10' as data_nascimento, ' am ' as uf, 'Manaus' as municipio, 'TITULAR' as tipo_vinculo, null as id_titular, null as grau_parentesco, 'C1' as id_contrato, '2020-01-01' as data_adesao, null as data_cancelamento, null as motivo_cancelamento, '2024-01-15' as data_atualizacao
+          union all
+          select 'B2', '98765432100', 'Rui Lima', 'Masculino', '1985-01-01', 'pa', 'Belém', 'TITULAR', null, null, 'C2', '2021-03-01', null, null, '2023-02-01'
+          union all
+          select 'B3', '11122233344', 'Bia Reis', 'fem', '1999-09-09', 'RR ', 'Boa Vista', 'TITULAR', null, null, 'C3', '2022-03-01', null, null, '2023-02-01'
+          union all
+          select 'B4', '55566677788', 'Caio Melo', 'M', '1970-01-01', 'AM', 'Manaus', 'TITULAR', null, null, 'C4', '2022-03-01', null, null, '2023-02-01'
+    expect:
+      rows:
+        - {id_beneficiario: B1, sexo: M, uf: AM, cpf: "12345678901", cpf_mascarado: "***.456.789-**", nome: Ana Souza, fl_texto_padronizado: true}
+        - {id_beneficiario: B2, sexo: M, uf: PA, cpf: "98765432100", cpf_mascarado: "***.654.321-**", nome: Rui Lima, fl_texto_padronizado: true}
+        - {id_beneficiario: B3, sexo: F, uf: RR, cpf: "11122233344", cpf_mascarado: "***.222.333-**", nome: Bia Reis, fl_texto_padronizado: true}
+        - {id_beneficiario: B4, sexo: M, uf: AM, cpf: "55566677788", cpf_mascarado: "***.666.777-**", nome: Caio Melo, fl_texto_padronizado: false}

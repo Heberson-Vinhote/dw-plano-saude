@@ -1,0 +1,76 @@
+# Projeto dbt do data warehouse da Vida Plena Saúde (operadora fictícia).
+name: vida_plena
+version: "1.0.0"
+config-version: 2
+profile: vida_plena
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages", "logs"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Período analisado e data de corte da extração (seção 1 do plano).
+  inicio_periodo: "2024-01-01"
+  fim_periodo: "2025-12-31"
+  data_corte: "2026-01-31"
+
+models:
+  vida_plena:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table
+      +contract:
+        enforced: true
+    audit:
+      +schema: audit
+      +materialized: table
+
+seeds:
+  vida_plena:
+    +schema: raw
+    seed_faixas_etarias_rn63:
+      +column_types:
+        codigo_faixa: integer
+        descricao: varchar
+        idade_min: integer
+        idade_max: integer
+        ordem: integer
+    seed_ufs_regioes:
+      +column_types:
+        uf: varchar
+        nome_uf: varchar
+        regiao: varchar
+    seed_motivos_glosa:
+      +column_types:
+        codigo: varchar
+        descricao: varchar
+        tipo_glosa: varchar
+    seed_feriados_nacionais:
+      +column_types:
+        data: date
+        descricao: varchar
+        tipo: varchar
+    seed_restricoes_procedimento:
+      +column_types:
+        descricao: varchar
+        sexo_permitido: varchar
+        idade_minima: integer
+        idade_maxima: integer
+        justificativa: varchar
+
+data_tests:
+  vida_plena:
+    +severity: error

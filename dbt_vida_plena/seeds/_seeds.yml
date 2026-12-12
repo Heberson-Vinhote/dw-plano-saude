@@ -1,0 +1,93 @@
+version: 2
+
+seeds:
+  - name: seed_faixas_etarias_rn63
+    description: "As 10 faixas etárias da RN 63 da ANS mais a faixa 0 (NAO_INFORMADA) para data de nascimento nula. Base da dim_faixa_etaria."
+    columns:
+      - name: codigo_faixa
+        description: "Código da faixa (1 a 10; 0 = não informada)."
+        data_tests: [unique, not_null]
+      - name: descricao
+        description: "Rótulo da faixa (ex.: '0 a 18', '59 ou mais')."
+        data_tests: [not_null]
+      - name: idade_min
+        description: "Menor idade completa da faixa (nula na faixa não informada)."
+      - name: idade_max
+        description: "Maior idade completa da faixa (nula na última faixa e na não informada)."
+      - name: ordem
+        description: "Ordem de exibição."
+        data_tests: [unique, not_null]
+
+  - name: seed_ufs_regioes
+    description: "As 27 unidades da federação e a região de cada uma."
+    columns:
+      - name: uf
+        description: "Sigla da UF."
+        data_tests: [unique, not_null]
+      - name: nome_uf
+        description: "Nome da UF."
+      - name: regiao
+        description: "Região geográfica (Norte, Nordeste, Centro-Oeste, Sudeste, Sul)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"]
+
+  - name: seed_motivos_glosa
+    description: "Domínio dos motivos de glosa aceitos nas contas médicas (inspirado na TISS, códigos fictícios)."
+    columns:
+      - name: codigo
+        description: "Código do motivo de glosa."
+        data_tests: [unique, not_null]
+      - name: descricao
+        description: "Descrição do motivo."
+      - name: tipo_glosa
+        description: "Natureza da glosa: ADMINISTRATIVA ou TECNICA."
+
+  - name: seed_feriados_nacionais
+    description: "Feriados nacionais e pontos facultativos de 2023 a 2026 (alimenta fl_feriado_nacional da dim_tempo)."
+    columns:
+      - name: data
+        description: "Data do feriado."
+        data_tests: [unique, not_null]
+      - name: descricao
+        description: "Nome do feriado."
+      - name: tipo
+        description: "FERIADO (nacional) ou PONTO_FACULTATIVO."
+
+  - name: seed_restricoes_procedimento
+    description: >
+      Regras de plausibilidade clínica por procedimento: sexo permitido e faixa de idade completa na data do
+      atendimento (ex.: parto e cesárea só em mulheres de 14 a 50 anos; PSA e cirurgias de próstata só em homens;
+      consulta de pediatria só de 0 a 18 anos; UTI neonatal só antes de 1 ano). Procedimento fora do seed não tem
+      restrição. Usado pelo teste assert_procedimento_compativel_com_sexo_e_idade e lido também pelo gerador de
+      dados, para que ele só sorteie o que é possível.
+    columns:
+      - name: descricao
+        description: "Descrição do procedimento, igual à de dim_procedimento (a chave do catálogo fictício é a descrição; o código TUSS é sorteado)."
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_procedimento')
+                field: descricao
+      - name: sexo_permitido
+        description: "F ou M; vazio quando os dois sexos podem receber o procedimento."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["F", "M"]
+      - name: idade_minima
+        description: "Menor idade completa permitida (inclusive)."
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments:
+                min_valor: 0
+                max_valor: 120
+      - name: idade_maxima
+        description: "Maior idade completa permitida (inclusive); vazia quando não há limite."
+      - name: justificativa
+        description: "Motivo clínico ou legal da restrição."
+        data_tests: [not_null]

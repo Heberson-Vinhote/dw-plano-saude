@@ -1,0 +1,825 @@
+version: 2
+
+models:
+  # ------------------------------------------------------------------ dimensões
+  - name: dim_tempo
+    description: "Calendário diário de 2023-01-01 a 2026-12-31 (SCD tipo 0), gerado com generate_series e enriquecido com os feriados nacionais do seed. Datas dos fatos ligam-se por data_sk (AAAAMMDD)."
+    columns:
+      - name: data_sk
+        description: "Chave inteira AAAAMMDD."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: data
+        description: "Data do calendário."
+        data_type: date
+        data_tests: [unique, not_null]
+      - name: ano
+        description: "Ano."
+        data_type: integer
+      - name: trimestre
+        description: "Trimestre (1 a 4)."
+        data_type: integer
+      - name: mes
+        description: "Mês (1 a 12)."
+        data_type: integer
+      - name: nome_mes
+        description: "Nome do mês em português."
+        data_type: varchar
+      - name: ano_mes
+        description: "Competência no formato AAAA-MM."
+        data_type: varchar
+      - name: dia
+        description: "Dia do mês."
+        data_type: integer
+      - name: dia_semana
+        description: "Dia da semana ISO (1 = segunda … 7 = domingo)."
+        data_type: integer
+      - name: nome_dia_semana
+        description: "Nome do dia da semana em português."
+        data_type: varchar
+      - name: fl_fim_de_semana
+        description: "Verdadeiro aos sábados e domingos."
+        data_type: boolean
+      - name: fl_feriado_nacional
+        description: "Verdadeiro em feriado nacional (pontos facultativos não contam)."
+        data_type: boolean
+      - name: nome_feriado
+        description: "Nome do feriado nacional, se houver."
+        data_type: varchar
+      - name: primeiro_dia_mes
+        description: "Primeiro dia do mês da data."
+        data_type: date
+      - name: ultimo_dia_mes
+        description: "Último dia do mês da data."
+        data_type: date
+      - name: dias_no_mes
+        description: "Quantidade de dias do mês."
+        data_type: integer
+
+  - name: dim_plano
+    description: "Planos comercializados (SCD tipo 1)."
+    columns:
+      - name: plano_sk
+        description: "Chave substituta (md5 de cod_plano)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: cod_plano
+        description: "Código do plano (chave natural)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: nome_plano
+        description: "Nome comercial."
+        data_type: varchar
+      - name: registro_ans
+        description: "Registro do produto na ANS (fictício)."
+        data_type: varchar
+      - name: segmentacao
+        description: "AMBULATORIAL ou AMB_HOSP_OBST (ambulatorial + hospitalar com obstetrícia)."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["AMBULATORIAL", "AMB_HOSP_OBST"]
+      - name: acomodacao
+        description: "NAO_SE_APLICA, ENFERMARIA ou APARTAMENTO."
+        data_type: varchar
+      - name: abrangencia
+        description: "MUNICIPAL, ESTADUAL ou NACIONAL."
+        data_type: varchar
+      - name: tipo_contratacao
+        description: "INDIVIDUAL, COLETIVO_EMPRESARIAL ou COLETIVO_ADESAO."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["INDIVIDUAL", "COLETIVO_EMPRESARIAL", "COLETIVO_ADESAO"]
+      - name: data_inicio_comercializacao
+        description: "Início da comercialização."
+        data_type: date
+
+  - name: dim_contrato
+    description: "Contrato com a empresa contratante desnormalizada (estrela). SCD tipo 1 com membro desconhecido '-1'."
+    columns:
+      - name: contrato_sk
+        description: "Chave substituta (md5 de id_contrato; '-1' = não informado)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: id_contrato
+        description: "Identificador do contrato ('-1' no membro desconhecido)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: tipo_contratacao
+        description: "Tipo de contratação do contrato."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["INDIVIDUAL", "COLETIVO_EMPRESARIAL", "COLETIVO_ADESAO", "NAO_INFORMADO"]
+      - name: data_inicio
+        description: "Início do contrato."
+        data_type: date
+      - name: data_fim
+        description: "Fim do contrato (nulo se ativo)."
+        data_type: date
+      - name: status
+        description: "ATIVO, CANCELADO ou NAO_INFORMADO."
+        data_type: varchar
+      - name: cnpj_contratante
+        description: "CNPJ da empresa contratante (nulo no individual)."
+        data_type: varchar
+      - name: razao_social
+        description: "Razão social da contratante ('Pessoa física' no individual)."
+        data_type: varchar
+      - name: nome_fantasia
+        description: "Nome fantasia da contratante."
+        data_type: varchar
+      - name: porte
+        description: "Porte da contratante (NAO_SE_APLICA no individual)."
+        data_type: varchar
+      - name: setor
+        description: "Setor econômico da contratante."
+        data_type: varchar
+      - name: uf_contratante
+        description: "UF da contratante."
+        data_type: varchar
+
+  - name: dim_prestador
+    description: "Rede credenciada (SCD tipo 1) com membro desconhecido '-1' (R15). Não expõe CNPJ/CPF."
+    columns:
+      - name: prestador_sk
+        description: "Chave substituta (md5 de id_prestador; '-1' = não informado)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: id_prestador
+        description: "Identificador do prestador ('-1' no membro desconhecido)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: nome
+        description: "Nome do prestador."
+        data_type: varchar
+      - name: tipo_prestador
+        description: "HOSPITAL, CLINICA, LABORATORIO, CENTRO_DIAGNOSTICO, MEDICO ou NAO_INFORMADO."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["HOSPITAL", "CLINICA", "LABORATORIO", "CENTRO_DIAGNOSTICO", "MEDICO", "NAO_INFORMADO"]
+      - name: especialidade
+        description: "Especialidade médica (médicos e clínicas)."
+        data_type: varchar
+      - name: uf
+        description: "UF do prestador."
+        data_type: varchar
+      - name: municipio
+        description: "Município do prestador."
+        data_type: varchar
+      - name: regiao
+        description: "Região da UF (seed_ufs_regioes)."
+        data_type: varchar
+      - name: data_credenciamento
+        description: "Entrada na rede."
+        data_type: date
+      - name: data_descredenciamento
+        description: "Saída da rede (nula se ativo)."
+        data_type: date
+      - name: fl_ativo_na_rede
+        description: "Verdadeiro se continuava credenciado na data de corte (31/01/2026)."
+        data_type: boolean
+
+  - name: dim_procedimento
+    description: "Procedimentos com códigos TUSS fictícios (SCD tipo 1) e membro desconhecido '-1' (R15)."
+    columns:
+      - name: procedimento_sk
+        description: "Chave substituta (md5 de cod_tuss; '-1' = não informado)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: cod_tuss
+        description: "Código TUSS fictício de 8 dígitos ('-1' no membro desconhecido)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: descricao
+        description: "Descrição do procedimento."
+        data_type: varchar
+      - name: grupo
+        description: "CONSULTA, EXAME, TERAPIA, INTERNACAO, CIRURGIA ou NAO_INFORMADO."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CONSULTA", "EXAME", "TERAPIA", "INTERNACAO", "CIRURGIA", "NAO_INFORMADO"]
+      - name: subgrupo
+        description: "Subgrupo (ex.: LABORATORIAL, IMAGEM, DIARIA)."
+        data_type: varchar
+      - name: valor_referencia
+        description: "Valor de referência da tabela da operadora (R$)."
+        data_type: decimal(14,2)
+
+  - name: dim_faixa_etaria
+    description: "Faixas etárias da RN 63 (SCD tipo 0, vem do seed). A faixa fica no fato (calculada na data do evento), não na dim_beneficiario. {{ doc('regra_r06') }}"
+    columns:
+      - name: faixa_etaria_sk
+        description: "Chave substituta (md5 de codigo_faixa)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: codigo_faixa
+        description: "Código da faixa (1 a 10; 0 = NAO_INFORMADA)."
+        data_type: integer
+        data_tests: [unique, not_null]
+      - name: descricao
+        description: "Rótulo da faixa."
+        data_type: varchar
+      - name: idade_min
+        description: "Idade mínima da faixa."
+        data_type: integer
+      - name: idade_max
+        description: "Idade máxima da faixa (nula na última)."
+        data_type: integer
+      - name: ordem
+        description: "Ordem de exibição."
+        data_type: integer
+
+  - name: dim_beneficiario
+    description: "Beneficiário com SCD tipo 2 em cod_plano (uma linha por versão; id_contrato vai na versão, mas a origem não traz troca de contrato) e tipo 1 nos demais atributos. {{ doc('decisao_scd2') }} O CPF completo não chega ao mart."
+    columns:
+      - name: beneficiario_sk
+        description: "Chave substituta da versão (md5 de id_beneficiario + valido_de)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: id_beneficiario
+        description: "Identificador do beneficiário (chave natural; repete entre versões)."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - vigencias_sem_sobreposicao:
+              arguments:
+                coluna_inicio: valido_de
+                coluna_fim: valido_ate
+          - uma_versao_atual:
+              arguments:
+                coluna_flag: fl_versao_atual
+      - name: nome
+        description: "Nome (tipo 1)."
+        data_type: varchar
+      - name: cpf_mascarado
+        description: "CPF mascarado no formato ***.456.789-**."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - expressao_verdadeira:
+              arguments:
+                expressao: "regexp_matches(cpf_mascarado, '^\\*\\*\\*\\.[0-9]{3}\\.[0-9]{3}-\\*\\*$')"
+      - name: sexo
+        description: "M ou F."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["M", "F"]
+      - name: data_nascimento
+        description: "Data de nascimento (nula em E18 — faixa NAO_INFORMADA nos fatos)."
+        data_type: date
+      - name: tipo_vinculo
+        description: "TITULAR ou DEPENDENTE."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["TITULAR", "DEPENDENTE"]
+      - name: id_titular
+        description: "Titular do dependente (nulo no titular)."
+        data_type: varchar
+      - name: grau_parentesco
+        description: "Parentesco do dependente."
+        data_type: varchar
+      - name: uf
+        description: "UF de residência (cadastro mais recente)."
+        data_type: varchar
+      - name: municipio
+        description: "Município de residência (cadastro mais recente)."
+        data_type: varchar
+      - name: regiao
+        description: "Região da UF."
+        data_type: varchar
+      - name: data_adesao
+        description: "Adesão (dia 1 do mês)."
+        data_type: date
+      - name: data_fim_efetiva
+        description: "Fim efetivo da cobertura (R03; nulo se ativo)."
+        data_type: date
+      - name: motivo_cancelamento
+        description: "Motivo do cancelamento (CANCELAMENTO_DO_TITULAR quando veio do ajuste R03)."
+        data_type: varchar
+      - name: cod_plano
+        description: "Plano da versão (SCD 2)."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_plano')
+                field: cod_plano
+      - name: id_contrato
+        description: "Contrato da versão (SCD 2)."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_contrato')
+                field: id_contrato
+      - name: numero_versao
+        description: "Ordem da versão (1 = inclusão)."
+        data_type: integer
+      - name: valido_de
+        description: "Início da versão."
+        data_type: date
+        data_tests: [not_null]
+      - name: valido_ate
+        description: "Fim da versão (9999-12-31 na versão aberta; a saída da carteira é dada por data_fim_efetiva)."
+        data_type: date
+        data_tests: [not_null]
+      - name: fl_versao_atual
+        description: "Verdadeiro na versão aberta."
+        data_type: boolean
+
+  # ------------------------------------------------------------------ fatos
+  - name: fct_utilizacao
+    description: "Fato transacional de utilização. **Grão: uma linha por item de guia válido** (um procedimento cobrado em uma guia), identificado por numero_guia + seq_item. Medidas aditivas: quantidade e valores; taxa de glosa e sinistralidade são razões calculadas na consulta. {{ doc('formula_despesa') }}"
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["numero_guia", "seq_item"]
+    columns:
+      - name: utilizacao_sk
+        description: "Chave substituta (md5 de numero_guia + seq_item)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: beneficiario_sk
+        description: "Versão da dim_beneficiario vigente na data do atendimento (R04)."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_beneficiario')
+                field: beneficiario_sk
+      - name: plano_sk
+        description: "Plano vigente na data do atendimento."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_plano')
+                field: plano_sk
+      - name: contrato_sk
+        description: "Contrato da versão do beneficiário ('-1' se desconhecido)."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_contrato')
+                field: contrato_sk
+      - name: prestador_sk
+        description: "Prestador executante ('-1' se inexistente na rede — R15/E15)."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_prestador')
+                field: prestador_sk
+      - name: procedimento_sk
+        description: "Procedimento cobrado ('-1' se o código TUSS não existe — R15/E15)."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_procedimento')
+                field: procedimento_sk
+      - name: faixa_etaria_sk
+        description: "Faixa RN 63 pela idade na data do atendimento (R06)."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_faixa_etaria')
+                field: faixa_etaria_sk
+      - name: data_atendimento_sk
+        description: "Data do atendimento (AAAAMMDD)."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tempo')
+                field: data_sk
+      - name: data_apresentacao_sk
+        description: "Data de apresentação da conta (AAAAMMDD)."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tempo')
+                field: data_sk
+      - name: data_pagamento_sk
+        description: "Data do pagamento ao prestador (nula se A_PAGAR)."
+        data_type: integer
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_tempo')
+                field: data_sk
+      - name: numero_guia
+        description: "Número da guia (dimensão degenerada)."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: seq_item
+        description: "Sequência do item na guia (dimensão degenerada)."
+        data_type: integer
+        data_tests: [not_null]
+      - name: id_beneficiario
+        description: "Beneficiário (degenerada, para contagem distinta)."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: tipo_guia
+        description: "Tipo de guia TISS (degenerada)."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["CONSULTA", "SP_SADT", "INTERNACAO", "HONORARIO"]
+      - name: carater_atendimento
+        description: "ELETIVO ou URGENCIA (degenerada)."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["ELETIVO", "URGENCIA"]
+      - name: motivo_glosa
+        description: "Motivo da glosa (degenerada)."
+        data_type: varchar
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('seed_motivos_glosa')
+                field: codigo
+      - name: status_item
+        description: "PAGO ou A_PAGAR (degenerada)."
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["PAGO", "A_PAGAR"]
+      - name: quantidade
+        description: "Quantidade cobrada (aditiva)."
+        data_type: integer
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 1
+                max_valor: 1000
+      - name: valor_apresentado
+        description: "Valor apresentado pelo prestador (aditiva, R$)."
+        data_type: decimal(14,2)
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 0.01
+                max_valor: 1000000
+      - name: valor_glosado
+        description: "Valor glosado (aditiva, R$)."
+        data_type: decimal(14,2)
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 0
+                max_valor: 1000000
+      - name: valor_aprovado
+        description: "Apresentado − glosado (aditiva, R$). É a despesa assistencial."
+        data_type: decimal(14,2)
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 0
+                max_valor: 1000000
+      - name: valor_pago
+        description: "Valor pago ao prestador até a data de corte (aditiva, R$)."
+        data_type: decimal(14,2)
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 0
+                max_valor: 1000000
+      - name: valor_unitario_apresentado
+        description: "Apresentado ÷ quantidade (NÃO aditiva)."
+        data_type: decimal(14,2)
+      - name: dias_ate_pagamento
+        description: "Dias entre apresentação e pagamento (NÃO aditiva; nula se A_PAGAR)."
+        data_type: integer
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 0
+      - name: fl_atendimento_fora_vigencia
+        description: "Atendimento antes da adesão ou depois do fim efetivo (R13, E07/E08)."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: fl_sem_cobertura
+        description: "Item hospitalar em guia de internação de plano ambulatorial (R14, E09)."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: fl_pagamento_indevido
+        description: "Item que deveria ter glosa total (R13/R14) e não teve (E08, E09)."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: fl_prestador_descredenciado
+        description: "Atendimento depois do descredenciamento do prestador (E16)."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: fl_prestador_desconhecido
+        description: "Prestador inexistente na rede — aponta para o membro '-1' (R15, E15)."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: fl_procedimento_desconhecido
+        description: "Código TUSS inexistente — aponta para o membro '-1' (R15, E15)."
+        data_type: boolean
+        data_tests: [not_null]
+
+  - name: fct_mensalidades
+    description: "Fato transacional de mensalidades. **Grão: uma linha por mensalidade (contraprestação) válida de um beneficiário em uma competência.** {{ doc('regra_r09') }} {{ doc('formula_inadimplencia') }}"
+    columns:
+      - name: mensalidade_sk
+        description: "Chave substituta (md5 de id_mensalidade)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: beneficiario_sk
+        description: "Versão da dim_beneficiario vigente no 1º dia da competência."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_beneficiario')
+                field: beneficiario_sk
+      - name: plano_sk
+        description: "Plano vigente na competência."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_plano')
+                field: plano_sk
+      - name: contrato_sk
+        description: "Contrato vigente na competência."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_contrato')
+                field: contrato_sk
+      - name: faixa_etaria_sk
+        description: "Faixa RN 63 pela idade no último dia da competência."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_faixa_etaria')
+                field: faixa_etaria_sk
+      - name: competencia_sk
+        description: "Competência (data_sk do dia 1 do mês)."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tempo')
+                field: data_sk
+      - name: data_vencimento_sk
+        description: "Vencimento (dia 10)."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tempo')
+                field: data_sk
+      - name: data_pagamento_sk
+        description: "Pagamento (nulo se nunca pago)."
+        data_type: integer
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_tempo')
+                field: data_sk
+      - name: id_mensalidade
+        description: "Identificador da mensalidade (degenerada)."
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: id_fatura
+        description: "Fatura = contrato + competência (degenerada)."
+        data_type: varchar
+      - name: id_beneficiario
+        description: "Beneficiário (degenerada)."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: valor_emitido
+        description: "Contraprestação emitida (aditiva, R$) — a receita."
+        data_type: decimal(14,2)
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 0.01
+                max_valor: 1000000
+      - name: valor_pago
+        description: "Valor recebido até a data de corte (aditiva, R$)."
+        data_type: decimal(14,2)
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 0
+                max_valor: 1000000
+      - name: valor_em_aberto
+        description: "max(emitido − pago, 0) (aditiva, R$)."
+        data_type: decimal(14,2)
+        data_tests:
+          - valor_entre:
+              arguments:
+                min_valor: 0
+                max_valor: 1000000
+      - name: dias_atraso
+        description: "Dias de atraso (NÃO aditiva): até o pagamento integral ou até a data de corte."
+        data_type: integer
+        data_tests:
+          - not_null
+          - valor_entre:
+              arguments:
+                min_valor: 0
+      - name: fl_pago
+        description: "Quitada (valor_pago ≥ valor_emitido)."
+        data_type: boolean
+      - name: fl_pago_com_atraso
+        description: "Quitada depois do vencimento (E19)."
+        data_type: boolean
+      - name: fl_inadimplente
+        description: "R09: valor_pago < valor_emitido na data de corte (E19 parcial, E20)."
+        data_type: boolean
+        data_tests: [not_null]
+      - name: fl_pago_a_maior
+        description: "Pagamento em duplicidade: valor_pago > valor_emitido (E19)."
+        data_type: boolean
+
+  - name: fct_carteira_mensal
+    description: "Snapshot periódico da carteira. **Grão: uma linha por beneficiário ativo (R02) por competência.** qtd_vidas é semiaditiva: soma entre beneficiários, planos e faixas, mas não entre meses (somar meses dá vidas-mês). {{ doc('formula_per_capita') }}"
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["id_beneficiario", "competencia_sk"]
+    columns:
+      - name: id_beneficiario
+        description: "Beneficiário (parte da chave única)."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: competencia_sk
+        description: "Competência (data_sk do dia 1; parte da chave única)."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tempo')
+                field: data_sk
+          - valor_entre:
+              arguments:
+                min_valor: 20240101
+                max_valor: 20251201
+      - name: beneficiario_sk
+        description: "Versão vigente no mês."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_beneficiario')
+                field: beneficiario_sk
+      - name: plano_sk
+        description: "Plano do mês."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_plano')
+                field: plano_sk
+      - name: contrato_sk
+        description: "Contrato do mês."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_contrato')
+                field: contrato_sk
+      - name: faixa_etaria_sk
+        description: "Faixa RN 63 pela idade no último dia do mês."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_faixa_etaria')
+                field: faixa_etaria_sk
+      - name: qtd_vidas
+        description: "Sempre 1 (semiaditiva: não somar entre meses, exceto para obter vidas-mês)."
+        data_type: integer
+      - name: fl_entrada
+        description: "Adesão no mês."
+        data_type: boolean
+      - name: fl_saida
+        description: "Último mês ativo (fim efetivo no mês)."
+        data_type: boolean
+      - name: valor_mensalidade_emitida
+        description: "Mensalidade emitida no mês para o beneficiário (aditiva, R$)."
+        data_type: decimal(14,2)
+      - name: valor_despesa_assistencial
+        description: "Valor aprovado dos atendimentos do mês dentro da vigência (aditiva, R$)."
+        data_type: decimal(14,2)
+      - name: qtd_guias
+        description: "Guias distintas do mês dentro da vigência (aditiva)."
+        data_type: integer
+
+  - name: agg_sinistralidade_mensal
+    description: "Agregado para consumo. **Grão: competência × plano × faixa etária × tipo de contratação.** Medidas aditivas: vidas, receita, despesa, apresentado e glosado. sinistralidade e custo_per_capita são razões: ao agregar, recalcule a partir das somas. {{ doc('formula_sinistralidade') }}"
+    data_tests:
+      - combinacao_unica:
+          arguments:
+            colunas: ["competencia_sk", "plano_sk", "faixa_etaria_sk", "tipo_contratacao"]
+    columns:
+      - name: competencia_sk
+        description: "Competência (data_sk do dia 1)."
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_tempo')
+                field: data_sk
+      - name: plano_sk
+        description: "Plano."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_plano')
+                field: plano_sk
+      - name: faixa_etaria_sk
+        description: "Faixa etária RN 63."
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_faixa_etaria')
+                field: faixa_etaria_sk
+      - name: tipo_contratacao
+        description: "Tipo de contratação do plano."
+        data_type: varchar
+        data_tests: [not_null]
+      - name: competencia
+        description: "Competência AAAA-MM (atalho de leitura)."
+        data_type: varchar
+      - name: cod_plano
+        description: "Código do plano (atalho de leitura)."
+        data_type: varchar
+      - name: codigo_faixa
+        description: "Código da faixa (atalho de leitura)."
+        data_type: integer
+      - name: qtd_vidas
+        description: "Vidas ativas no mês (semiaditiva)."
+        data_type: integer
+      - name: receita_emitida
+        description: "Σ valor_emitido das mensalidades da competência (aditiva, R$)."
+        data_type: decimal(14,2)
+      - name: despesa_assistencial
+        description: "Σ valor_aprovado dos itens atendidos na competência (aditiva, R$)."
+        data_type: decimal(14,2)
+      - name: valor_apresentado
+        description: "Σ valor_apresentado (aditiva, R$)."
+        data_type: decimal(14,2)
+      - name: valor_glosado
+        description: "Σ valor_glosado (aditiva, R$)."
+        data_type: decimal(14,2)
+      - name: sinistralidade
+        description: "despesa ÷ receita da linha (NÃO aditiva; nula sem receita)."
+        data_type: decimal(10,4)
+      - name: custo_per_capita
+        description: "despesa ÷ vidas da linha (NÃO aditiva; nula sem vidas)."
+        data_type: decimal(14,2)

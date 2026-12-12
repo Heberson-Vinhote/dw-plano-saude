@@ -1,0 +1,9 @@
+codigo,descricao,tipo_glosa
+VALOR_ACIMA_TABELA,Valor cobrado acima da tabela negociada,TECNICA
+FALTA_AUTORIZACAO_PREVIA,Procedimento sem autorização prévia,ADMINISTRATIVA
+COBRANCA_DUPLICADA,Procedimento cobrado em duplicidade,ADMINISTRATIVA
+PROCEDIMENTO_INCOMPATIVEL,Procedimento incompatível com o diagnóstico ou o sexo/idade,TECNICA
+DOCUMENTACAO_INCOMPLETA,Guia sem documentação obrigatória,ADMINISTRATIVA
+PRAZO_ENVIO_EXCEDIDO,Guia apresentada fora do prazo contratual,ADMINISTRATIVA
+BENEFICIARIO_INATIVO,Atendimento fora da vigência do beneficiário,ADMINISTRATIVA
+SEM_COBERTURA,Procedimento sem cobertura na segmentação do plano,TECNICA

@@ -1,0 +1,11 @@
+data/raw/*.csv
+warehouse/*.duckdb
+warehouse/*.duckdb.wal
+dbt_vida_plena/target/
+dbt_vida_plena/logs/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.git/
+.venv/
+venv/

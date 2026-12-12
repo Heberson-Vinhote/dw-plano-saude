@@ -1,0 +1,42 @@
+version: 2
+
+sources:
+  - name: origem
+    description: "Extração (fictícia) dos sistemas de origem da Vida Plena Saúde: cadastro, contas médicas (TISS) e faturamento. Arquivos CSV em data/raw, lidos como texto (all_varchar) — toda tipagem acontece no staging."
+    schema: raw
+    meta:
+      external_location: "read_csv('{{ env_var('DW_RAW_PATH', '../data/raw') }}/{name}.csv', header = true, all_varchar = true)"
+    tables:
+      - name: planos
+        description: "Planos comercializados (8): segmentação, acomodação, abrangência e tipo de contratação."
+      - name: tabela_precos
+        description: "Preço da mensalidade por plano, faixa etária RN 63 e vigência (reajuste anual em maio)."
+      - name: empresas
+        description: "Empresas contratantes (coletivo empresarial) e entidades de classe (coletivo por adesão)."
+      - name: contratos
+        description: "Contratos: um por empresa/entidade e um por família no plano individual."
+      - name: beneficiarios
+        description: "Cadastro de beneficiários (titulares e dependentes). Pode trazer duplicatas por data_atualizacao (E01) e texto sujo (E17)."
+      - name: movimentacoes_plano
+        description: "Histórico de inclusões e mudanças de plano; alimenta a SCD 2 da dim_beneficiario."
+      - name: prestadores
+        description: "Rede credenciada: hospitais, clínicas, laboratórios, centros de diagnóstico e médicos."
+      - name: procedimentos
+        description: "Catálogo de procedimentos com códigos TUSS fictícios de 8 dígitos."
+      - name: guias
+        description: "Cabeçalho das guias TISS (consulta, SP/SADT, internação, honorário)."
+      - name: guia_itens
+        description: "Itens das guias: procedimento cobrado, valores apresentado/glosado/pago e status de pagamento."
+      - name: mensalidades
+        description: "Contraprestações emitidas por beneficiário e competência, com pagamento."
+
+  - name: controle
+    description: "Manifestos gravados pelo gerador com a 'verdade' esperada, usados nos testes de reconciliação."
+    schema: raw
+    meta:
+      external_location: "read_csv('{{ env_var('DW_RAW_PATH', '../data/raw') }}/{name}.csv', header = true, all_varchar = true)"
+    tables:
+      - name: casos_borda_esperados
+        description: "Quantidade exata de cada caso de borda injetado (caso, fonte, motivo, tratamento)."
+      - name: controle_carteira_esperada
+        description: "Ativos, entradas e saídas esperados por competência, calculados pelo gerador."

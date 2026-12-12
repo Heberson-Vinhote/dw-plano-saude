@@ -1,0 +1,8 @@
+# Versões fixadas = as instaladas no ambiente em que o projeto foi construído e testado.
+Faker==40.69.0
+pandas==3.0.5
+duckdb==2.0.1
+dbt-core==1.12.8
+dbt-duckdb==1.11.1
+pytest==9.1.1
+ruff==0.16.9

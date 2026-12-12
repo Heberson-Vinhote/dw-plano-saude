@@ -1,0 +1,69 @@
+descricao,sexo_permitido,idade_minima,idade_maxima,justificativa
+Consulta em consultório - clínica médica,,12,,Atendimento de adolescentes e adultos
+Consulta em consultório - pediatria,,0,18,Pediatria atende de 0 a 18 anos
+Consulta em consultório - ginecologia,F,12,,Saúde da mulher
+Consulta em pronto-socorro - adulto,,12,,Pronto-socorro adulto
+Consulta em pronto-socorro - pediátrico,,0,18,Pronto-socorro pediátrico
+Sessão de psicoterapia infantil,,0,18,Terapia infantil
+Sessão de psicopedagogia,,4,18,Terapia infantojuvenil
+Sessão de terapia ABA,,1,18,Terapia infantojuvenil
+Sessão de fonoterapia infantil,,0,18,Terapia infantil
+Sessão de reabilitação cardíaca,,30,,Cardiopatia do adulto
+Sessão de pilates clínico,,12,,Atividade de adolescentes e adultos
+PSA total,M,40,,Rastreio de próstata em homens adultos
+Beta HCG,F,12,55,Teste de gravidez
+Progesterona,F,12,,Hormônio feminino
+Ultrassonografia transvaginal,F,14,,Exame ginecológico
+Ultrassonografia obstétrica,F,14,50,Gestação
+Ultrassonografia de mamas,F,14,,Saúde da mulher
+Mamografia bilateral,F,35,,Rastreio de câncer de mama
+Densitometria óssea,,40,,Rastreio de osteoporose
+Colposcopia,F,16,,Exame ginecológico
+Citologia oncótica,F,16,,Rastreio de câncer de colo do útero
+Angiotomografia coronariana,,30,,Doença coronariana do adulto
+Cateterismo cardíaco diagnóstico,,30,,Doença coronariana do adulto
+Cesariana,F,14,50,Parto
+Parto normal,F,14,50,Parto
+Histerectomia,F,30,,Cirurgia ginecológica
+Miomectomia,F,20,55,Cirurgia ginecológica
+Laqueadura tubária,F,21,50,Esterilização voluntária (Lei 9.263 alterada pela Lei 14.443)
+Vasectomia,M,21,,Esterilização voluntária (Lei 9.263 alterada pela Lei 14.443)
+Curetagem uterina,F,14,,Cirurgia ginecológica
+Conização do colo uterino,F,20,,Cirurgia ginecológica
+Mastectomia,F,25,,Câncer de mama (o masculino é raro e fica de fora)
+Quadrantectomia,F,25,,Câncer de mama
+Prostatectomia,M,45,,Cirurgia de próstata
+Ressecção transuretral de próstata,M,45,,Cirurgia de próstata
+Orquiectomia,M,0,,Cirurgia do aparelho genital masculino
+Postectomia,M,0,,Cirurgia do aparelho genital masculino
+Artroplastia total de quadril,,40,,Artrose do adulto
+Artroplastia total de joelho,,40,,Artrose do adulto
+Facectomia com implante de lente,,40,,Catarata do adulto
+Angioplastia coronariana,,35,,Doença coronariana do adulto
+Revascularização do miocárdio,,35,,Doença coronariana do adulto
+Implante de marcapasso,,30,,Arritmia do adulto
+Bariátrica (gastroplastia),,18,70,Obesidade grave do adulto
+Adenoidectomia,,1,18,Cirurgia infantojuvenil
+Septoplastia,,14,,Cirurgia do adulto e do adolescente
+Safenectomia,,25,,Doença venosa do adulto
+Cirurgia de varizes,,25,,Doença venosa do adulto
+Microdiscectomia,,20,,Doença de coluna do adulto
+Artrodese de coluna,,20,,Doença de coluna do adulto
+Hemorroidectomia,,18,,Cirurgia proctológica do adulto
+Diária de enfermaria (2 leitos),,15,,Enfermaria de adultos
+Diária de enfermaria (3 ou mais leitos),,15,,Enfermaria de adultos
+Diária de enfermaria pediátrica,,0,18,Enfermaria pediátrica
+Diária de enfermaria obstétrica,F,14,50,Internação obstétrica
+Diária de apartamento standard,,15,,Apartamento de adultos
+Diária de apartamento luxo,,15,,Apartamento de adultos
+Diária de apartamento pediátrico,,0,18,Apartamento pediátrico
+Diária de apartamento obstétrico,F,14,50,Internação obstétrica
+Diária de UTI adulto,,15,,UTI de adultos
+Diária de UTI neonatal,,0,0,UTI de recém-nascidos (menos de 1 ano completo)
+Diária de UTI pediátrica,,0,18,UTI pediátrica
+Diária de unidade semi-intensiva,,15,,Semi-intensiva de adultos
+Prótese de quadril,,40,,Artrose do adulto
+Prótese de joelho,,40,,Artrose do adulto
+Lente intraocular,,40,,Catarata do adulto
+Marcapasso,,30,,Arritmia do adulto
+Órtese/prótese (stent),,35,,Doença coronariana do adulto

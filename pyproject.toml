@@ -1,0 +1,14 @@
+# Configuração das ferramentas Python do projeto (não é um pacote instalável).
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+extend-exclude = ["dbt_vida_plena", "data", "warehouse"]
+
+[tool.ruff.lint]
+# Regras de estilo e de bugs comuns; sem as regras de complexidade (PL), pensadas para código de aplicação.
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "DTZ", "ISC"]
+ignore = ["E501"]  # linhas longas ficam a cargo do `ruff format`; textos e SQL embutidos podem passar do limite
+
+[tool.pytest.ini_options]
+testpaths = ["tests_gerador"]
+addopts = "-q"
