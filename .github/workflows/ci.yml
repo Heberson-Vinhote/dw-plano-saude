@@ -1,0 +1,62 @@
+# Integração contínua: reproduz o projeto do zero a cada push na main e a cada PR.
+# Mesmos comandos do README: make instalar → make all → make verificar → nada versionado pode mudar.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: make all + make verificar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      # Cada make roda num passo próprio: o Makefile só enxerga a .venv se ela já existir quando é lido.
+      - name: Instalar dependências (.venv)
+        run: make instalar
+
+      - name: Do zero (gerar → dbt build → análises → docs)
+        run: make all
+
+      - name: Verificar (ruff, pytest, reprodutibilidade)
+        run: make verificar
+
+      # Falha se o make all mudou algum arquivo versionado (ex.: docs/resultados.md desatualizado no PR).
+      - name: Nada versionado mudou
+        run: |
+          git status --porcelain
+          git diff --exit-code
+
+      - name: Enviar resultados e documentação do dbt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-e-dbt-docs
+          path: |
+            docs/resultados.md
+            dbt_vida_plena/target/index.html
+            dbt_vida_plena/target/manifest.json
+            dbt_vida_plena/target/catalog.json
+            dbt_vida_plena/target/run_results.json
+          if-no-files-found: ignore
+          retention-days: 14

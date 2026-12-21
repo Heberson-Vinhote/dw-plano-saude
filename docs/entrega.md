@@ -218,3 +218,8 @@ Formato: achado → o que mudou → evidência. Os números são da execução d
 - **Sinistralidade por faixa não é monotônica**: entre 39 e 58 anos ela oscila (78,4%, 72,8%, 78,1%, 73,4%), porque
   o preço por faixa (RN 63) também sobe em degraus. O custo per capita é estritamente crescente a partir de 19–23, e
   o README descreve a oscilação em vez de escondê-la.
+
+## 7. Melhorias pós-aceite
+
+- **21/12/2026 — Integração contínua**: `.github/workflows/ci.yml` roda `make instalar`, `make all`, `make verificar`
+  e `git diff --exit-code` no GitHub Actions a cada push na `main` e a cada PR; selo de status no README.
