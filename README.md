@@ -1,5 +1,7 @@
 # Vida Plena Saúde — Data Warehouse de uma operadora de plano de saúde
 
+[![ci](https://github.com/Heberson-Vinhote/dw-plano-saude/actions/workflows/ci.yml/badge.svg)](https://github.com/Heberson-Vinhote/dw-plano-saude/actions/workflows/ci.yml)
+
 > **Todos os dados deste projeto são fictícios.** A operadora, as pessoas, as empresas, os prestadores e os códigos
 > de procedimento foram gerados por um script Python com semente fixa. Padrões públicos do setor (ANS, TISS, TUSS,
 > RN 63) serviram só de inspiração para que o modelo pareça real.
@@ -201,6 +203,11 @@ make verificar                       # ruff + pytest + reprodutibilidade dos CSV
 
 O Makefile usa as ferramentas de `.venv` quando ela existe. Outros alvos (`make help` lista todos): `make gerar`,
 `make dbt-build`, `make analises` (reescreve `docs/resultados.md`), `make docs` e `make limpar`.
+
+**Integração contínua**: a cada push na `main` e a cada pull request, o GitHub Actions roda `make instalar`,
+`make all` e `make verificar` numa máquina limpa e falha se algum arquivo versionado mudar (por exemplo,
+`docs/resultados.md` desatualizado) ou se aparecer arquivo novo fora do `.gitignore`. Os logs ficam na aba
+[Actions](https://github.com/Heberson-Vinhote/dw-plano-saude/actions/workflows/ci.yml).
 
 **Com Docker** (`python:3.13-slim` rodando `make all`). Os volumes guardam o banco e os resultados na sua máquina:
 
