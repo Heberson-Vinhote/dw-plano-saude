@@ -206,7 +206,7 @@ O Makefile usa as ferramentas de `.venv` quando ela existe. Outros alvos (`make 
 
 **Integração contínua**: a cada push na `main` e a cada pull request, o GitHub Actions roda `make instalar`,
 `make all` e `make verificar` numa máquina limpa e falha se algum arquivo versionado mudar (por exemplo,
-`docs/resultados.md` desatualizado). Os logs ficam na aba
+`docs/resultados.md` desatualizado) ou se aparecer arquivo novo fora do `.gitignore`. Os logs ficam na aba
 [Actions](https://github.com/Heberson-Vinhote/dw-plano-saude/actions/workflows/ci.yml).
 
 **Com Docker** (`python:3.13-slim` rodando `make all`). Os volumes guardam o banco e os resultados na sua máquina:

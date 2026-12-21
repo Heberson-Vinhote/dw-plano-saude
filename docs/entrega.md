@@ -222,4 +222,5 @@ Formato: achado → o que mudou → evidência. Os números são da execução d
 ## 7. Melhorias pós-aceite
 
 - **21/12/2026 — Integração contínua**: `.github/workflows/ci.yml` roda `make instalar`, `make all`, `make verificar`
-  e `git diff --exit-code` no GitHub Actions a cada push na `main` e a cada PR; selo de status no README.
+  e confere que nada mudou no repositório (`git diff --exit-code` e `git status --porcelain` vazio, o que pega
+  também arquivo novo não rastreado) no GitHub Actions a cada push na `main` e a cada PR; selo de status no README.

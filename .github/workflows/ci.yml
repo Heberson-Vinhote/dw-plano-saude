@@ -1,5 +1,5 @@
 # Integração contínua: reproduz o projeto do zero a cada push na main e a cada PR.
-# Mesmos comandos do README: make instalar → make all → make verificar → nada versionado pode mudar.
+# Mesmos comandos do README: make instalar → make all → make verificar → nada pode mudar no repositório.
 name: ci
 
 on:
@@ -11,9 +11,10 @@ on:
 permissions:
   contents: read
 
+# Em PR, um push novo cancela a execução anterior; na main toda execução vai até o fim (cada commit fica com status).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -24,6 +25,8 @@ jobs:
       DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false  # nenhum passo usa o token depois do checkout
 
       - uses: actions/setup-python@v5
         with:
@@ -41,11 +44,17 @@ jobs:
       - name: Verificar (ruff, pytest, reprodutibilidade)
         run: make verificar
 
-      # Falha se o make all mudou algum arquivo versionado (ex.: docs/resultados.md desatualizado no PR).
-      - name: Nada versionado mudou
+      # Falha se o make all mudou ou apagou algum arquivo versionado (ex.: docs/resultados.md desatualizado no PR)
+      # ou criou arquivo novo que não está no .gitignore. O git diff mostra a diferença no log.
+      - name: Nada mudou no repositório
         run: |
           git status --porcelain
           git diff --exit-code
+          test -z "$(git status --porcelain)" || {
+            echo "::error::a execução criou arquivos não rastreados (versione ou inclua no .gitignore)"
+            git status --porcelain
+            exit 1
+          }
 
       - name: Enviar resultados e documentação do dbt
         if: always()
@@ -58,5 +67,5 @@ jobs:
             dbt_vida_plena/target/manifest.json
             dbt_vida_plena/target/catalog.json
             dbt_vida_plena/target/run_results.json
-          if-no-files-found: ignore
+          if-no-files-found: warn
           retention-days: 14
