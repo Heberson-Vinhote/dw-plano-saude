@@ -8,8 +8,8 @@
 
 Data warehouse ponta a ponta, do dado bruto à resposta de negócio: **gerador de dados em Python → dbt + DuckDB
 (staging, intermediate, marts em estrela, auditoria) → 12 perguntas de negócio respondidas em SQL**, com contratos de
-dados, 311 testes no dbt, 28 testes no gerador e reconciliação automática contra um manifesto de erros injetados.
-Tudo roda com **um comando** (`make all`), sem internet.
+dados, 311 testes no dbt, 28 testes no gerador, 60 testes nos scripts de apoio e reconciliação automática contra um
+manifesto de erros injetados. Tudo roda com **um comando** (`make all`), sem internet.
 
 **Sumário:** [Problema](#problema-de-negócio) · [Resultados em destaque](#resultados-em-destaque) ·
 [As 12 perguntas](#as-12-perguntas-respondidas) · [Arquitetura](#arquitetura) ·
@@ -37,7 +37,7 @@ separa o dado confiável do que foi rejeitado ou corrigido, e responde a 12 perg
 | Inadimplência | **5,0%** do valor emitido |
 | Carteira ativa | **3.808 a 4.068** vidas por mês (4.068 em dez/2025) |
 | Internação + honorários | **36,4%** da despesa |
-| Testes | **311 no dbt** (305 de dados + 6 unit tests) e **28 no gerador**, todos verdes |
+| Testes | **311 no dbt** (305 de dados + 6 unit tests), **28 no gerador** e **60 nos scripts**, todos verdes |
 
 - **A sinistralidade sobe com a idade.** Em 2025 vai de 69,4% (0 a 18 anos) e 67,1% (19 a 23, a menor) a 79,5%
   (59 ou mais). O custo per capita de 59+ é 6,9 vezes o de 0–18, e a mensalidade média, 6,1 vezes
@@ -202,7 +202,8 @@ make verificar                       # ruff + pytest + reprodutibilidade dos CSV
 ```
 
 O Makefile usa as ferramentas de `.venv` quando ela existe. Outros alvos (`make help` lista todos): `make gerar`,
-`make dbt-build`, `make analises` (reescreve `docs/resultados.md`), `make docs` e `make limpar`.
+`make dbt-build`, `make analises` (reescreve `docs/resultados.md`), `make docs`, `make testar-scripts` (só os testes
+dos scripts, sem precisar do DW) e `make limpar`.
 
 **Integração contínua**: a cada push na `main` e a cada pull request, o GitHub Actions roda `make instalar`,
 `make all` e `make verificar` numa máquina limpa e falha se algum arquivo versionado mudar (por exemplo,
@@ -282,6 +283,10 @@ No gerador: 28 testes `pytest` (RN 63, documentos, R01/R03/R05, volumes, calibra
 procedimento incompatível com sexo ou idade, R10/R11, manifesto, reprodutibilidade), `ruff` sem erros e `sha256`
 idêntico em duas gerações. `make verificar` também roda as 12 análises duas vezes e confere que a saída é idêntica a
 `docs/resultados.md` (ordenação determinística).
+
+Nos scripts de apoio: 60 testes `pytest` em `tests_scripts/` (rodam sem o DW construído) cobrem a formatação
+no padrão brasileiro de `docs/resultados.md`, o modo `--conferir` e os portões de documentação e de reprodutibilidade,
+provando também que cada portão falha quando deve (descrição faltando, CSV diferente, resultado desatualizado).
 
 ## Números da execução
 

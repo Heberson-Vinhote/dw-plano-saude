@@ -22,7 +22,7 @@ export DW_RAW_PATH := $(RAIZ)/data/raw
 export DBT_PROFILES_DIR := $(DBT_DIR)
 export DBT_SEND_ANONYMOUS_USAGE_STATS := false
 
-.PHONY: help instalar gerar dbt-debug dbt-seed dbt-build analises docs lint testar-gerador \
+.PHONY: help instalar gerar dbt-debug dbt-seed dbt-build analises docs lint testar-gerador testar-scripts \
         verificar-reprodutibilidade verificar-resultados verificar limpar all
 
 help: ## Lista os alvos disponíveis
@@ -56,10 +56,14 @@ docs: ## Gera a documentação do dbt e confere se todo modelo e coluna está de
 	cd $(RAIZ) && $(PYTHON) scripts/checar_documentacao.py
 
 lint: ## ruff (regras e formatação) no gerador, nos testes e nos scripts
-	cd $(RAIZ) && $(RUFF) check gerador tests_gerador scripts && $(RUFF) format --check gerador tests_gerador scripts
+	cd $(RAIZ) && $(RUFF) check gerador tests_gerador scripts tests_scripts && \
+		$(RUFF) format --check gerador tests_gerador scripts tests_scripts
 
 testar-gerador: ## pytest do gerador
 	cd $(RAIZ) && $(PYTHON) -m pytest tests_gerador
+
+testar-scripts: ## pytest dos scripts (formatação, portões de documentação e reprodutibilidade)
+	cd $(RAIZ) && $(PYTHON) -m pytest tests_scripts
 
 verificar-reprodutibilidade: ## Gera os dados duas vezes com a mesma seed e compara o sha256 de todos os CSVs
 	cd $(RAIZ) && $(PYTHON) scripts/verificar_reprodutibilidade.py --seed $(SEED)
@@ -68,7 +72,7 @@ verificar-resultados: ## Roda as 12 análises duas vezes no DW já construído e
 	cd $(DBT_DIR) && $(DBT) compile --select "path:analyses" --quiet
 	cd $(RAIZ) && $(PYTHON) scripts/responder_perguntas.py --conferir
 
-verificar: lint testar-gerador verificar-reprodutibilidade verificar-resultados ## Lint + pytest + reprodutibilidade dos CSVs e das análises
+verificar: lint testar-gerador testar-scripts verificar-reprodutibilidade verificar-resultados ## Lint + pytest + reprodutibilidade dos CSVs e das análises
 
 limpar: ## Apaga os CSVs gerados, o banco DuckDB e os artefatos do dbt
 	rm -f $(RAIZ)/data/raw/*.csv $(DW_PATH) $(DW_PATH).wal
