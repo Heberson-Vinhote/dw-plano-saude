@@ -10,5 +10,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "DTZ", "ISC"]
 ignore = ["E501"]  # linhas longas ficam a cargo do `ruff format`; textos e SQL embutidos podem passar do limite
 
 [tool.pytest.ini_options]
-testpaths = ["tests_gerador"]
+testpaths = ["tests_gerador", "tests_scripts"]
+# Os scripts não são pacote: os testes importam `responder_perguntas` etc. direto de scripts/.
+pythonpath = ["scripts"]
 addopts = "-q"
