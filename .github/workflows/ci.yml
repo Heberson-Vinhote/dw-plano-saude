@@ -24,11 +24,13 @@ jobs:
     env:
       DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
     steps:
-      - uses: actions/checkout@v4
+      # Actions fixadas pelo SHA completo do commit (a versão fica no comentário). Para atualizar, troque o SHA e o
+      # comentário juntos e rode `make auditar-ci` (actionlint + zizmor), que também roda em `make verificar`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false  # nenhum passo usa o token depois do checkout
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
@@ -41,7 +43,7 @@ jobs:
       - name: Do zero (gerar → dbt build → análises → docs)
         run: make all
 
-      - name: Verificar (ruff, pytest, reprodutibilidade)
+      - name: Verificar (ruff, auditoria dos workflows, pytest, reprodutibilidade)
         run: make verificar
 
       # Falha se o make all mudou ou apagou algum arquivo versionado (ex.: docs/resultados.md desatualizado no PR)
@@ -58,7 +60,7 @@ jobs:
 
       - name: Enviar resultados e documentação do dbt
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: resultados-e-dbt-docs
           path: |

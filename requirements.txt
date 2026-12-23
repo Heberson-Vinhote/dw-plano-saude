@@ -6,3 +6,5 @@ dbt-core==1.12.8
 dbt-duckdb==1.11.1
 pytest==9.1.1
 ruff==0.16.9
+actionlint-py==1.7.12.25
+zizmor==1.33.1

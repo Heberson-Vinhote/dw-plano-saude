@@ -11,6 +11,8 @@ VENV    := $(RAIZ)/.venv
 PYTHON  ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3)
 DBT     ?= $(if $(wildcard $(VENV)/bin/dbt),$(VENV)/bin/dbt,$(shell command -v dbt 2>/dev/null || echo $(HOME)/.local/bin/dbt))
 RUFF    ?= $(if $(wildcard $(VENV)/bin/ruff),$(VENV)/bin/ruff,ruff)
+ACTIONLINT ?= $(if $(wildcard $(VENV)/bin/actionlint),$(VENV)/bin/actionlint,actionlint)
+ZIZMOR  ?= $(if $(wildcard $(VENV)/bin/zizmor),$(VENV)/bin/zizmor,zizmor)
 SEED    ?= 42
 DBT_DIR := $(RAIZ)/dbt_vida_plena
 
@@ -22,7 +24,7 @@ export DW_RAW_PATH := $(RAIZ)/data/raw
 export DBT_PROFILES_DIR := $(DBT_DIR)
 export DBT_SEND_ANONYMOUS_USAGE_STATS := false
 
-.PHONY: help instalar gerar dbt-debug dbt-seed dbt-build analises docs lint testar-gerador testar-scripts \
+.PHONY: help instalar gerar dbt-debug dbt-seed dbt-build analises docs lint auditar-ci testar-gerador testar-scripts \
         verificar-reprodutibilidade verificar-resultados verificar limpar all
 
 help: ## Lista os alvos disponíveis
@@ -59,6 +61,9 @@ lint: ## ruff (regras e formatação) no gerador, nos testes e nos scripts
 	cd $(RAIZ) && $(RUFF) check gerador tests_gerador scripts tests_scripts && \
 		$(RUFF) format --check gerador tests_gerador scripts tests_scripts
 
+auditar-ci: ## Audita os workflows do GitHub Actions (actionlint + zizmor, sem rede)
+	cd $(RAIZ) && $(ACTIONLINT) && $(ZIZMOR) --offline .github
+
 testar-gerador: ## pytest do gerador
 	cd $(RAIZ) && $(PYTHON) -m pytest tests_gerador
 
@@ -72,7 +77,7 @@ verificar-resultados: ## Roda as 12 análises duas vezes no DW já construído e
 	cd $(DBT_DIR) && $(DBT) compile --select "path:analyses" --quiet
 	cd $(RAIZ) && $(PYTHON) scripts/responder_perguntas.py --conferir
 
-verificar: lint testar-gerador testar-scripts verificar-reprodutibilidade verificar-resultados ## Lint + pytest + reprodutibilidade dos CSVs e das análises
+verificar: lint auditar-ci testar-gerador testar-scripts verificar-reprodutibilidade verificar-resultados ## Lint + auditoria dos workflows + pytest + reprodutibilidade dos CSVs e das análises
 
 limpar: ## Apaga os CSVs gerados, o banco DuckDB e os artefatos do dbt
 	rm -f $(RAIZ)/data/raw/*.csv $(DW_PATH) $(DW_PATH).wal

@@ -198,17 +198,20 @@ ambiente virtual:
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt      # ou: make instalar (cria .venv e instala nele)
 make all                             # do zero: limpar → gerar → dbt build → análises → docs
-make verificar                       # ruff + pytest + reprodutibilidade dos CSVs e das análises
+make verificar                       # ruff + auditoria da CI + pytest + reprodutibilidade dos CSVs e das análises
 ```
 
 O Makefile usa as ferramentas de `.venv` quando ela existe. Outros alvos (`make help` lista todos): `make gerar`,
 `make dbt-build`, `make analises` (reescreve `docs/resultados.md`), `make docs`, `make testar-scripts` (só os testes
-dos scripts, sem precisar do DW) e `make limpar`.
+dos scripts, sem precisar do DW), `make auditar-ci` (só a auditoria dos workflows) e `make limpar`.
 
 **Integração contínua**: a cada push na `main` e a cada pull request, o GitHub Actions roda `make instalar`,
 `make all` e `make verificar` numa máquina limpa e falha se algum arquivo versionado mudar (por exemplo,
 `docs/resultados.md` desatualizado) ou se aparecer arquivo novo fora do `.gitignore`. Os logs ficam na aba
-[Actions](https://github.com/Heberson-Vinhote/dw-plano-saude/actions/workflows/ci.yml).
+[Actions](https://github.com/Heberson-Vinhote/dw-plano-saude/actions/workflows/ci.yml). As actions do workflow rodam em
+Node 24 e estão fixadas pelo SHA completo do commit, com a versão em comentário (`@<sha> # vX.Y.Z`); `make verificar`
+audita os workflows com actionlint e zizmor (`make auditar-ci`, sem rede), então uma tag móvel ou um erro de sintaxe
+falha na CI.
 
 **Com Docker** (`python:3.13-slim` rodando `make all`). Os volumes guardam o banco e os resultados na sua máquina:
 
