@@ -24,13 +24,17 @@ export DW_RAW_PATH := $(RAIZ)/data/raw
 export DBT_PROFILES_DIR := $(DBT_DIR)
 export DBT_SEND_ANONYMOUS_USAGE_STATS := false
 
-.PHONY: help instalar gerar dbt-debug dbt-seed dbt-build analises docs lint auditar-ci testar-gerador testar-scripts \
-        verificar-reprodutibilidade verificar-resultados verificar limpar all
+.PHONY: help instalar instalar-execucao gerar dbt-debug dbt-seed dbt-build analises docs lint auditar-ci \
+        testar-gerador testar-scripts verificar-reprodutibilidade verificar-resultados verificar limpar all
 
 help: ## Lista os alvos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-28s %s\n", $$1, $$2}'
 
-instalar: ## Cria o ambiente virtual .venv e instala nele as dependências fixadas (evita o erro PEP 668)
+instalar: ## Cria .venv com as dependências de execução e de desenvolvimento (requirements-dev.txt; evita o erro PEP 668)
+	python3 -m venv $(VENV)
+	$(VENV)/bin/python -m pip install -r requirements-dev.txt
+
+instalar-execucao: ## Cria .venv só com as dependências de execução (requirements.txt), as mesmas da imagem Docker
 	python3 -m venv $(VENV)
 	$(VENV)/bin/python -m pip install -r requirements.txt
 
