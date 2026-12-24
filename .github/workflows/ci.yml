@@ -1,5 +1,6 @@
 # Integração contínua: reproduz o projeto do zero a cada push na main e a cada PR.
-# Mesmos comandos do README: make instalar → make all → make verificar → nada pode mudar no repositório.
+# make instalar-execucao → make all (só com as dependências de execução, as mesmas da imagem Docker) →
+# make instalar (acrescenta as de desenvolvimento) → make verificar → nada pode mudar no repositório.
 name: ci
 
 on:
@@ -34,14 +35,20 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       # Cada make roda num passo próprio: o Makefile só enxerga a .venv se ela já existir quando é lido.
-      - name: Instalar dependências (.venv)
-        run: make instalar
+      - name: Instalar dependências de execução (.venv, as mesmas da imagem Docker)
+        run: make instalar-execucao
 
       - name: Do zero (gerar → dbt build → análises → docs)
         run: make all
+
+      # Só agora entram pytest, ruff, actionlint e zizmor: se o make all depender deles, o passo anterior falha.
+      - name: Instalar ferramentas de desenvolvimento (pytest, ruff, actionlint, zizmor)
+        run: make instalar
 
       - name: Verificar (ruff, auditoria dos workflows, pytest, reprodutibilidade)
         run: make verificar

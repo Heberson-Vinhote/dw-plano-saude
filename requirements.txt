@@ -1,10 +1,8 @@
+# Dependências de execução: só o que `make all` precisa (é o que a imagem Docker instala).
+# As de teste e auditoria (pytest, ruff, actionlint, zizmor) ficam em requirements-dev.txt.
 # Versões fixadas = as instaladas no ambiente em que o projeto foi construído e testado.
 Faker==40.69.0
 pandas==3.0.5
 duckdb==2.0.1
 dbt-core==1.12.8
 dbt-duckdb==1.11.1
-pytest==9.1.1
-ruff==0.16.9
-actionlint-py==1.7.12.25
-zizmor==1.33.1

@@ -17,6 +17,7 @@ RUN apt-get update \
 
 WORKDIR /app
 
+# Só as dependências de execução; as de desenvolvimento (requirements-dev.txt) ficam fora da imagem.
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
