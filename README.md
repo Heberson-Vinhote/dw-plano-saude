@@ -8,7 +8,7 @@
 
 Data warehouse ponta a ponta, do dado bruto à resposta de negócio: **gerador de dados em Python → dbt + DuckDB
 (staging, intermediate, marts em estrela, auditoria) → 12 perguntas de negócio respondidas em SQL**, com contratos de
-dados, 311 testes no dbt, 28 testes no gerador, 60 testes nos scripts de apoio e reconciliação automática contra um
+dados, 312 testes no dbt, 28 testes no gerador, 60 testes nos scripts de apoio e reconciliação automática contra um
 manifesto de erros injetados. Tudo roda com **um comando** (`make all`), sem internet.
 
 **Sumário:** [Problema](#problema-de-negócio) · [Resultados em destaque](#resultados-em-destaque) ·
@@ -37,7 +37,7 @@ separa o dado confiável do que foi rejeitado ou corrigido, e responde a 12 perg
 | Inadimplência | **5,0%** do valor emitido |
 | Carteira ativa | **3.808 a 4.068** vidas por mês (4.068 em dez/2025) |
 | Internação + honorários | **36,4%** da despesa |
-| Testes | **311 no dbt** (305 de dados + 6 unit tests), **28 no gerador** e **60 nos scripts**, todos verdes |
+| Testes | **312 no dbt** (306 de dados + 6 unit tests), **28 no gerador** e **60 nos scripts**, todos verdes |
 
 - **A sinistralidade sobe com a idade.** Em 2025 vai de 69,4% (0 a 18 anos) e 67,1% (19 a 23, a menor) a 79,5%
   (59 ou mais). O custo per capita de 59+ é 6,9 vezes o de 0–18, e a mensalidade média, 6,1 vezes
@@ -55,16 +55,17 @@ de cada pergunta. As leituras abaixo citam só o que essas tabelas mostram.
 
 **Definições.** Receita = mensalidades emitidas na competência. Despesa = valor aprovado (apresentado − glosado) dos
 itens válidos, pela competência do atendimento (pago ou a pagar). Sinistralidade = despesa ÷ receita no mesmo recorte.
-Vidas-mês = linhas da `fct_carteira_mensal`; per capita = despesa ÷ vidas-mês. As perguntas e o agregado usam a
-despesa total da `fct_utilizacao`; a coluna `valor_despesa_assistencial` da `fct_carteira_mensal` exclui os
-atendimentos fora da vigência (R$ 10.477,35, 0,03% da despesa), porque nesses meses a pessoa não está na carteira.
+Saída do mês = beneficiário ativo no mês anterior que não está mais na carteira; assim, ativos(m) = ativos(m−1) +
+entradas − saídas. Vidas-mês = linhas da `fct_carteira_mensal`; per capita = despesa ÷ vidas-mês. As perguntas e o
+agregado usam a despesa total da `fct_utilizacao`; a coluna `valor_despesa_assistencial` da `fct_carteira_mensal` exclui
+os atendimentos fora da vigência (R$ 10.477,35, 0,03% da despesa), porque nesses meses a pessoa não está na carteira.
 
 | # | Pergunta | Resposta em uma frase |
 |---|---|---|
 | [Q01](docs/resultados.md#q01) | Sinistralidade mensal da operadora e por plano | 78,4% em 2024 e 74,8% em 2025 (meses de 2025 entre 62,2% e 85,0%); em 2025 o VPE01 tem a maior (87,9%) e o VPE03 a menor (55,0%). |
 | [Q02](docs/resultados.md#q02) | Sinistralidade por faixa etária (RN 63, 2025) | Sobe de 67,1–69,4% até 23 anos para 79,5% em 59+, com oscilações entre faixas vizinhas (72,8% a 78,4% de 39 a 58); o custo per capita cresce 6,9× (R$ 164,56 → R$ 1.143,27) e a receita per capita, 6,1×; internação e honorários somam 29,5% da despesa em 0–18 e 41,6% em 59+. |
 | [Q03](docs/resultados.md#q03) | Custo per capita por plano e tipo de contratação | R$ 387,42 por vida-mês; o coletivo por adesão é o mais caro (R$ 517,53) e o empresarial o mais barato (R$ 337,42); o VPI01, único ambulatorial (sem internação), custa R$ 309,85, contra R$ 524,48 e R$ 647,82 dos individuais hospitalares. |
-| [Q04](docs/resultados.md#q04) | Evolução da carteira (entradas, saídas, churn) | A carteira cresceu 5,7% em 2025 (3.850 → 4.068 vidas), com churn mensal entre 0,75% e 1,31% e saldo positivo em todos os meses. |
+| [Q04](docs/resultados.md#q04) | Evolução da carteira (entradas, saídas, churn) | A carteira cresceu 5,7% em 2025 (3.850 → 4.068 vidas), com churn mensal entre 0,75% e 1,30% e saldo positivo em todos os meses. |
 | [Q05](docs/resultados.md#q05) | Prestadores com maior taxa de glosa | Clínicas ocupam 8 das 10 posições (até 24,3% do apresentado); o maior valor glosado da lista é de um hospital (R$ 103,6 mil, 15,8%). |
 | [Q06](docs/resultados.md#q06) | Procedimentos e grupos de maior custo | Exames são o maior grupo (35,5%); internação e cirurgia somam 36,0%; o procedimento de maior despesa total é a consulta de pronto-socorro adulto (2,5% da despesa). |
 | [Q07](docs/resultados.md#q07) | Utilização do plano | Cerca de 4,0 consultas por beneficiário-ano e 3,6–3,7 exames por consulta; 97% usam o plano no ano, nível alto para o mercado que vem da calibração dos dados fictícios. |
@@ -280,11 +281,11 @@ Além dos erros injetados, o DW confere a **plausibilidade clínica**: o teste s
 parto e ginecologia só em mulheres em idade compatível, próstata e PSA só em homens adultos, pediatria só de 0 a 18
 anos, UTI neonatal só antes de 1 ano etc.) e exige zero violações; o `pytest` do gerador exige o mesmo nos CSVs.
 
-| Testes no dbt (311, todos verdes) | Qtd. |
+| Testes no dbt (312, todos verdes) | Qtd. |
 |---|---:|
 | `not_null` / `unique` / `relationships` / `accepted_values` | 126 / 43 / 36 / 33 |
 | Genéricos próprios: `valor_entre`, `expressao_verdadeira`, `combinacao_unica`, `vigencias_sem_sobreposicao`, `uma_versao_atual` | 17 / 14 / 10 / 2 / 2 |
-| Singulares: R10, R11, dependente × titular, RN 63, reconciliações, agregado × fatos, sinistralidade em faixa, LGPD, plausibilidade clínica | 22 |
+| Singulares: R10, R11, dependente × titular, RN 63, reconciliações, agregado × fatos, fluxo × estoque da carteira, sinistralidade em faixa, LGPD, plausibilidade clínica | 23 |
 | Unit tests: dedupe, padronização, vigência, faixa nas fronteiras, *point-in-time*, inadimplência | 6 |
 
 No gerador: 28 testes `pytest` (RN 63, documentos, R01/R03/R05, volumes, calibração, curva de custo por idade, zero
@@ -299,7 +300,7 @@ provando também que cada portão falha quando deve (descrição faltando, CSV d
 ## Números da execução
 
 Última execução do zero (`make limpar && make all`, seed 42): `make all` em **52 s**, com
-`dbt build` em 19,9 s e `PASS=349 WARN=0 ERROR=0` (5 seeds, 33 modelos, 305 testes de dados, 6 unit tests).
+`dbt build` em 19,9 s e `PASS=350 WARN=0 ERROR=0` (5 seeds, 33 modelos, 306 testes de dados, 6 unit tests).
 
 | Origem (CSV) | Linhas | | Mart / auditoria | Linhas |
 |---|---:|---|---|---:|

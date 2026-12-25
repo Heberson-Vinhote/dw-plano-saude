@@ -743,7 +743,7 @@ models:
         description: "Adesão no mês."
         data_type: boolean
       - name: fl_saida
-        description: "Último mês ativo (fim efetivo no mês)."
+        description: "Último mês ativo (fim efetivo no mês); a pessoa sai da carteira no mês seguinte, que é onde a Q04 conta a saída."
         data_type: boolean
       - name: valor_mensalidade_emitida
         description: "Mensalidade emitida no mês para o beneficiário (aditiva, R$)."

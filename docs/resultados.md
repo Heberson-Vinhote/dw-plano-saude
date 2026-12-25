@@ -211,43 +211,44 @@ order by tipo_contratacao is null, tipo_contratacao, cod_plano is null, cod_plan
 
 | competencia | ativos | entradas | saidas | variacao_liquida | churn_pct |
 |---|---:|---:|---:|---:|---:|
-| 2025-01 | 3.850 | 59 | 35 | 15 | 0,91 |
-| 2025-02 | 3.864 | 49 | 48 | 14 | 1,25 |
-| 2025-03 | 3.888 | 72 | 29 | 24 | 0,75 |
-| 2025-04 | 3.923 | 64 | 51 | 35 | 1,31 |
-| 2025-05 | 3.931 | 59 | 35 | 8 | 0,89 |
-| 2025-06 | 3.942 | 46 | 46 | 11 | 1,17 |
-| 2025-07 | 3.955 | 59 | 43 | 13 | 1,09 |
-| 2025-08 | 3.995 | 83 | 49 | 40 | 1,24 |
-| 2025-09 | 4.005 | 59 | 43 | 10 | 1,08 |
-| 2025-10 | 4.039 | 77 | 40 | 34 | 1,00 |
-| 2025-11 | 4.067 | 68 | 51 | 28 | 1,26 |
-| 2025-12 | 4.068 | 52 | 43 | 1 | 1,06 |
+| 2025-01 | 3.850 | 59 | 44 | 15 | 1,15 |
+| 2025-02 | 3.864 | 49 | 35 | 14 | 0,91 |
+| 2025-03 | 3.888 | 72 | 48 | 24 | 1,24 |
+| 2025-04 | 3.923 | 64 | 29 | 35 | 0,75 |
+| 2025-05 | 3.931 | 59 | 51 | 8 | 1,30 |
+| 2025-06 | 3.942 | 46 | 35 | 11 | 0,89 |
+| 2025-07 | 3.955 | 59 | 46 | 13 | 1,17 |
+| 2025-08 | 3.995 | 83 | 43 | 40 | 1,09 |
+| 2025-09 | 4.005 | 59 | 49 | 10 | 1,23 |
+| 2025-10 | 4.039 | 77 | 43 | 34 | 1,07 |
+| 2025-11 | 4.067 | 68 | 40 | 28 | 0,99 |
+| 2025-12 | 4.068 | 52 | 51 | 1 | 1,25 |
 
 <details>
 <summary>Consulta SQL (<code>dbt_vida_plena/analyses/q04_evolucao_carteira.sql</code>)</summary>
 
 ```sql
 -- Q04. Como evoluiu a carteira ativa mês a mês (entradas, saídas, churn)?
--- churn = saídas do mês ÷ ativos do mês anterior. Mostra 2025 (o churn de jan/2025 usa dez/2024).
+-- Saídas de m = quem estava ativo em m−1 e não está mais em m; por isso variacao_liquida = entradas − saidas.
+-- churn = saídas do mês ÷ ativos do mês anterior. Mostra 2025 (jan/2025 usa dez/2024 como mês anterior).
 with mensal as (
     select
         t.ano_mes as competencia,
         sum(c.qtd_vidas) as ativos,
         count(*) filter (where c.fl_entrada) as entradas,
-        count(*) filter (where c.fl_saida) as saidas
+        count(*) filter (where c.fl_saida) as ultimo_mes_ativo
     from {{ ref('fct_carteira_mensal') }} as c
     inner join {{ ref('dim_tempo') }} as t
         on c.competencia_sk = t.data_sk
     group by t.ano_mes
 ),
 
-com_churn as (
+com_mes_anterior as (
     select
         competencia,
         ativos,
         entradas,
-        saidas,
+        lag(ultimo_mes_ativo) over (order by competencia) as saidas,
         lag(ativos) over (order by competencia) as ativos_mes_anterior
     from mensal
 )
@@ -259,7 +260,7 @@ select
     saidas,
     ativos - ativos_mes_anterior as variacao_liquida,
     round(100.0 * saidas / nullif(ativos_mes_anterior, 0), 2) as churn_pct
-from com_churn
+from com_mes_anterior
 where competencia >= '2025-01'
 order by competencia
 ```
