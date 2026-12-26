@@ -71,7 +71,7 @@ auditar-ci: ## Audita os workflows do GitHub Actions (actionlint + zizmor, sem r
 testar-gerador: ## pytest do gerador
 	cd $(RAIZ) && $(PYTHON) -m pytest tests_gerador
 
-testar-scripts: ## pytest dos scripts (formatação, portões de documentação e reprodutibilidade)
+testar-scripts: ## pytest dos scripts (formatação, portões de documentação e reprodutibilidade, fechamento das respostas)
 	cd $(RAIZ) && $(PYTHON) -m pytest tests_scripts
 
 verificar-reprodutibilidade: ## Gera os dados duas vezes com a mesma seed e compara o sha256 de todos os CSVs

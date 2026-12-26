@@ -2,6 +2,7 @@
 -- A faixa é calculada pela idade na data de cada evento (atendimento; último dia da competência).
 -- Para explicar a variação: receita e custo per capita (o preço segue a RN 63, o custo segue a idade)
 -- e a parte da despesa que vem de internação (guias de internação e honorários).
+-- Faixa com itens e sem internação mostra 0,0 (não "—"): o filtro sobre zero linhas daria NULL, daí o coalesce.
 with faixas as (
     select
         a.faixa_etaria_sk,
@@ -16,7 +17,7 @@ with faixas as (
 internacao as (
     select
         faixa_etaria_sk,
-        sum(valor_aprovado) filter (where tipo_guia in ('INTERNACAO', 'HONORARIO')) as despesa_internacao,
+        coalesce(sum(valor_aprovado) filter (where tipo_guia in ('INTERNACAO', 'HONORARIO')), 0) as despesa_internacao,
         sum(valor_aprovado) as despesa_itens
     from {{ ref('fct_utilizacao') }}
     where data_atendimento_sk between 20250101 and 20251231

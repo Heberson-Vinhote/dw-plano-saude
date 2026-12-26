@@ -8,7 +8,7 @@
 
 Data warehouse ponta a ponta, do dado bruto à resposta de negócio: **gerador de dados em Python → dbt + DuckDB
 (staging, intermediate, marts em estrela, auditoria) → 12 perguntas de negócio respondidas em SQL**, com contratos de
-dados, 312 testes no dbt, 28 testes no gerador, 60 testes nos scripts de apoio e reconciliação automática contra um
+dados, 312 testes no dbt, 28 testes no gerador, 76 testes nos scripts de apoio e reconciliação automática contra um
 manifesto de erros injetados. Tudo roda com **um comando** (`make all`), sem internet.
 
 **Sumário:** [Problema](#problema-de-negócio) · [Resultados em destaque](#resultados-em-destaque) ·
@@ -67,7 +67,7 @@ os atendimentos fora da vigência (R$ 10.477,35, 0,03% da despesa), porque nesse
 | [Q03](docs/resultados.md#q03) | Custo per capita por plano e tipo de contratação | R$ 387,42 por vida-mês; o coletivo por adesão é o mais caro (R$ 517,53) e o empresarial o mais barato (R$ 337,42); o VPI01, único ambulatorial (sem internação), custa R$ 309,85, contra R$ 524,48 e R$ 647,82 dos individuais hospitalares. |
 | [Q04](docs/resultados.md#q04) | Evolução da carteira (entradas, saídas, churn) | A carteira cresceu 5,7% em 2025 (3.850 → 4.068 vidas), com churn mensal entre 0,75% e 1,30% e saldo positivo em todos os meses. |
 | [Q05](docs/resultados.md#q05) | Prestadores com maior taxa de glosa | Clínicas ocupam 8 das 10 posições (até 24,3% do apresentado); o maior valor glosado da lista é de um hospital (R$ 103,6 mil, 15,8%). |
-| [Q06](docs/resultados.md#q06) | Procedimentos e grupos de maior custo | Exames são o maior grupo (35,5%); internação e cirurgia somam 36,0%; o procedimento de maior despesa total é a consulta de pronto-socorro adulto (2,5% da despesa). |
+| [Q06](docs/resultados.md#q06) | Procedimentos e grupos de maior custo | Exames são o maior grupo (35,5%); internação e cirurgia somam 36,0%; o procedimento de maior despesa total é a consulta de pronto-socorro adulto (2,5% da despesa); os grupos somam 99,9% e o resto, 0,11% (R$ 39,6 mil), são itens com código TUSS inexistente (erro injetado de propósito). |
 | [Q07](docs/resultados.md#q07) | Utilização do plano | Cerca de 4,0 consultas por beneficiário-ano e 3,6–3,7 exames por consulta; 97% usam o plano no ano, nível alto para o mercado que vem da calibração dos dados fictícios. |
 | [Q08](docs/resultados.md#q08) | Inadimplência por trimestre e contratação | Entre 4,60% e 5,34% do emitido por trimestre; o empresarial é o mais estável (4,82%–5,39%); individual e adesão variam mais, e são carteiras menores (19% e 12% das vidas), em que poucas mensalidades mudam o percentual. |
 | [Q09](docs/resultados.md#q09) | Concentração do custo (Pareto) | Top 1% = 10,2% da despesa de 2025, top 5% = 34,3%, top 20% = 68,1%; os ativos de 2025 somam 99,99% (o resto, R$ 1.770,32, são atendimentos de quem não esteve ativo no ano). |
@@ -293,9 +293,12 @@ procedimento incompatível com sexo ou idade, R10/R11, manifesto, reprodutibilid
 idêntico em duas gerações. `make verificar` também roda as 12 análises duas vezes e confere que a saída é idêntica a
 `docs/resultados.md` (ordenação determinística).
 
-Nos scripts de apoio: 60 testes `pytest` em `tests_scripts/` (rodam sem o DW construído) cobrem a formatação
+Nos scripts de apoio: 76 testes `pytest` em `tests_scripts/` (rodam sem o DW construído) cobrem a formatação
 no padrão brasileiro de `docs/resultados.md`, o modo `--conferir` e os portões de documentação e de reprodutibilidade,
-provando também que cada portão falha quando deve (descrição faltando, CSV diferente, resultado desatualizado).
+provando também que cada portão falha quando deve (descrição faltando, CSV diferente, resultado desatualizado). Outros
+testes conferem que as respostas publicadas fecham entre si: a operadora é a soma dos planos e das faixas, a Q03, a Q06
+e a Q10 partem do mesmo total, as vidas-mês batem com a Q07, a Q06 não traz o membro desconhecido como grupo e a
+variação da carteira é entradas − saídas.
 
 ## Números da execução
 

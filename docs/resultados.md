@@ -87,7 +87,7 @@ order by cod_plano = 'OPERADORA' desc, cod_plano
 | 49 a 53 | 4.102 | 2.954.537,38 | 2.307.694,63 | 78,1 | 720,27 | 562,58 | 37,4 |
 | 54 a 58 | 3.136 | 2.833.967,62 | 2.079.918,13 | 73,4 | 903,69 | 663,24 | 36,1 |
 | 59 ou mais | 4.414 | 6.343.843,54 | 5.046.399,99 | 79,5 | 1.437,21 | 1.143,27 | 41,6 |
-| NAO_INFORMADA | 82 | 55.238,33 | 23.219,26 | 42,0 | 673,64 | 283,16 | — |
+| NAO_INFORMADA | 82 | 55.238,33 | 23.219,26 | 42,0 | 673,64 | 283,16 | 0,0 |
 
 <details>
 <summary>Consulta SQL (<code>dbt_vida_plena/analyses/q02_sinistralidade_faixa_etaria.sql</code>)</summary>
@@ -97,6 +97,7 @@ order by cod_plano = 'OPERADORA' desc, cod_plano
 -- A faixa é calculada pela idade na data de cada evento (atendimento; último dia da competência).
 -- Para explicar a variação: receita e custo per capita (o preço segue a RN 63, o custo segue a idade)
 -- e a parte da despesa que vem de internação (guias de internação e honorários).
+-- Faixa com itens e sem internação mostra 0,0 (não "—"): o filtro sobre zero linhas daria NULL, daí o coalesce.
 with faixas as (
     select
         a.faixa_etaria_sk,
@@ -111,7 +112,7 @@ with faixas as (
 internacao as (
     select
         faixa_etaria_sk,
-        sum(valor_aprovado) filter (where tipo_guia in ('INTERNACAO', 'HONORARIO')) as despesa_internacao,
+        coalesce(sum(valor_aprovado) filter (where tipo_guia in ('INTERNACAO', 'HONORARIO')), 0) as despesa_internacao,
         sum(valor_aprovado) as despesa_itens
     from {{ ref('fct_utilizacao') }}
     where data_atendimento_sk between 20250101 and 20251231
@@ -338,7 +339,10 @@ limit 10
 
 ```sql
 -- Q06. Quais os 10 procedimentos e os grupos TUSS de maior custo? Quanto a internação representa do total?
--- Custo = Σ valor aprovado (2024–2025). As 5 primeiras linhas são os grupos; as 10 seguintes, os procedimentos.
+-- Custo = Σ valor aprovado (2024–2025). As primeiras linhas são os grupos TUSS do catálogo (hoje 5); as 10
+-- seguintes, os procedimentos. Premissa: o catálogo tem 5 grupos reais, então a tabela cabe nas 15 linhas.
+-- Grupos e procedimentos excluem o membro desconhecido (-1, TUSS inexistente, E15): os grupos somam um pouco
+-- menos de 100% da despesa total, e o resto é desses itens sinalizados.
 with itens as (
     select
         pr.cod_tuss,
@@ -361,9 +365,8 @@ grupos as (
         grupo,
         sum(valor_aprovado) as valor_aprovado
     from itens
+    where cod_tuss <> '-1'
     group by grupo
-    order by valor_aprovado desc, grupo
-    limit 5
 ),
 
 procedimentos as (
