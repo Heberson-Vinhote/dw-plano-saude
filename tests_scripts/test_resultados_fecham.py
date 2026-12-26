@@ -128,12 +128,12 @@ def test_q02_faixa_com_despesa_tem_pct_de_internacao():
 def test_q02_vidas_mes_batem_com_vidas_ano_da_q07():
     total, _n = soma("q02", "vidas_mes")  # inteiros, sem arredondamento
     vidas_ano = valor("q07", "vidas_ano", ano="2025", tipo_contratacao="TOTAL")
+    # vidas_ano tem 1 casa (meia casa = 0,05); ao virar vidas-mês (× 12) o erro também multiplica por 12.
     fecha(total, vidas_ano * 12, tolerancia(VIDAS_ANO, 1) * 12, "Q02 Σ vidas_mes × Q07 2025 TOTAL vidas_ano × 12")
 
 
 @pytest.mark.parametrize("nome", ["despesa", "vidas_mes"])
 def test_q03_total_e_a_soma_dos_planos_e_dos_subtotais(nome):
-    casas = CENTAVO if nome == "despesa" else 0  # vidas_mes é soma de inteiros: tem de bater exato
     total = valor("q03", nome, tipo_contratacao="TOTAL")
     por_plano = planos("q03", excluir="(subtotal)")
     subtotais = [
@@ -141,14 +141,20 @@ def test_q03_total_e_a_soma_dos_planos_e_dos_subtotais(nome):
     ]
     soma_planos = sum(exigir(linha[nome], f"Q03 {nome} {linha['cod_plano']}") for linha in por_plano)
     soma_subtotais = sum(exigir(linha[nome], f"Q03 {nome} {linha['tipo_contratacao']}") for linha in subtotais)
-    fecha(soma_planos, total, tolerancia(casas, len(por_plano) + 1), f"Q03 Σ {nome} dos planos × TOTAL")
-    fecha(soma_subtotais, total, tolerancia(casas, len(subtotais) + 1), f"Q03 Σ {nome} dos subtotais × TOTAL")
+    if nome == "despesa":
+        tol_planos = tolerancia(CENTAVO, len(por_plano) + 1)
+        tol_subtotais = tolerancia(CENTAVO, len(subtotais) + 1)
+    else:  # vidas_mes é soma de inteiros, sem arredondamento: tem de bater exato
+        tol_planos = tol_subtotais = Decimal(0)
+    fecha(soma_planos, total, tol_planos, f"Q03 Σ {nome} dos planos × TOTAL")
+    fecha(soma_subtotais, total, tol_subtotais, f"Q03 Σ {nome} dos subtotais × TOTAL")
 
 
 @pytest.mark.parametrize("tipo", ["COLETIVO_ADESAO", "COLETIVO_EMPRESARIAL", "INDIVIDUAL"])
 def test_q03_vidas_mes_por_tipo_batem_com_a_q07(tipo):
     vidas_mes = valor("q03", "vidas_mes", tipo_contratacao=tipo, cod_plano="(subtotal)")
     vidas_ano = sum(valor("q07", "vidas_ano", ano=ano, tipo_contratacao=tipo) for ano in ("2024", "2025"))
+    # Duas parcelas de vidas_ano (1 casa cada); o erro de meia casa multiplica por 12 ao virar vidas-mês.
     fecha(vidas_mes, vidas_ano * 12, tolerancia(VIDAS_ANO, 2) * 12, f"Q03 vidas_mes {tipo} × Q07 (2024 + 2025) × 12")
 
 
@@ -175,6 +181,20 @@ def test_q06_grupos_cobrem_a_despesa_total_e_percentuais_batem():
             tolerancia(2, 1) + Decimal("1e-6"),
             f"Q06 pct_despesa_total de {linha['item']}",
         )
+
+
+def test_q06_sem_membro_desconhecido_e_com_10_procedimentos():
+    """Guarda da correção da Q06: o membro desconhecido (-1, NAO_INFORMADO) não entra como grupo nem como procedimento.
+
+    Se entrasse como grupo, a tabela teria 16 linhas e o corte em MAX_LINHAS (15) tiraria o 10º procedimento.
+    """
+    grupos = [linha for linha in tabela("q06") if linha["nivel"] == "GRUPO"]
+    procedimentos = [linha for linha in tabela("q06") if linha["nivel"] == "PROCEDIMENTO"]
+    desconhecidos = [linha["item"] for linha in grupos if "NAO_INFORMADO" in (linha["item"], linha["grupo"])]
+    assert not desconhecidos, f"Q06: grupo do membro desconhecido (-1) na tabela: {desconhecidos}"
+    desconhecidos = [linha["item"] for linha in procedimentos if linha["item"].startswith("-1 ")]
+    assert not desconhecidos, f"Q06: procedimento do membro desconhecido (-1) na tabela: {desconhecidos}"
+    assert len(procedimentos) == 10, f"Q06: esperava 10 linhas PROCEDIMENTO, achei {len(procedimentos)}"
 
 
 def test_q04_variacao_liquida_e_entradas_menos_saidas():
