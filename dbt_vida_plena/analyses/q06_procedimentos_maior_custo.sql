@@ -1,5 +1,7 @@
 -- Q06. Quais os 10 procedimentos e os grupos TUSS de maior custo? Quanto a internação representa do total?
 -- Custo = Σ valor aprovado (2024–2025). As 5 primeiras linhas são os grupos; as 10 seguintes, os procedimentos.
+-- Grupos e procedimentos excluem o membro desconhecido (-1, TUSS inexistente, E15): os grupos somam um pouco
+-- menos de 100% da despesa total, e o resto é desses itens sinalizados.
 with itens as (
     select
         pr.cod_tuss,
@@ -22,9 +24,8 @@ grupos as (
         grupo,
         sum(valor_aprovado) as valor_aprovado
     from itens
+    where cod_tuss <> '-1'
     group by grupo
-    order by valor_aprovado desc, grupo
-    limit 5
 ),
 
 procedimentos as (
