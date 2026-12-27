@@ -8,7 +8,7 @@
 
 Data warehouse ponta a ponta, do dado bruto à resposta de negócio: **gerador de dados em Python → dbt + DuckDB
 (staging, intermediate, marts em estrela, auditoria) → 12 perguntas de negócio respondidas em SQL**, com contratos de
-dados, 312 testes no dbt, 28 testes no gerador, 76 testes nos scripts de apoio e reconciliação automática contra um
+dados, 313 testes no dbt, 28 testes no gerador, 76 testes nos scripts de apoio e reconciliação automática contra um
 manifesto de erros injetados. Tudo roda com **um comando** (`make all`), sem internet.
 
 **Sumário:** [Problema](#problema-de-negócio) · [Resultados em destaque](#resultados-em-destaque) ·
@@ -37,7 +37,7 @@ separa o dado confiável do que foi rejeitado ou corrigido, e responde a 12 perg
 | Inadimplência | **5,0%** do valor emitido |
 | Carteira ativa | **3.808 a 4.068** vidas por mês (4.068 em dez/2025) |
 | Internação + honorários | **36,4%** da despesa |
-| Testes | **312 no dbt** (306 de dados + 6 unit tests), **28 no gerador** e **60 nos scripts**, todos verdes |
+| Testes | **313 no dbt** (307 de dados + 6 unit tests), **28 no gerador** e **76 nos scripts**, todos verdes |
 
 - **A sinistralidade sobe com a idade.** Em 2025 vai de 69,4% (0 a 18 anos) e 67,1% (19 a 23, a menor) a 79,5%
   (59 ou mais). O custo per capita de 59+ é 6,9 vezes o de 0–18, e a mensalidade média, 6,1 vezes
@@ -281,11 +281,11 @@ Além dos erros injetados, o DW confere a **plausibilidade clínica**: o teste s
 parto e ginecologia só em mulheres em idade compatível, próstata e PSA só em homens adultos, pediatria só de 0 a 18
 anos, UTI neonatal só antes de 1 ano etc.) e exige zero violações; o `pytest` do gerador exige o mesmo nos CSVs.
 
-| Testes no dbt (312, todos verdes) | Qtd. |
+| Testes no dbt (313, todos verdes) | Qtd. |
 |---|---:|
 | `not_null` / `unique` / `relationships` / `accepted_values` | 126 / 43 / 36 / 33 |
 | Genéricos próprios: `valor_entre`, `expressao_verdadeira`, `combinacao_unica`, `vigencias_sem_sobreposicao`, `uma_versao_atual` | 17 / 14 / 10 / 2 / 2 |
-| Singulares: R10, R11, dependente × titular, RN 63, reconciliações, agregado × fatos, fluxo × estoque da carteira, sinistralidade em faixa, LGPD, plausibilidade clínica | 23 |
+| Singulares: R10, R11, dependente × titular, RN 63, reconciliações, agregado × fatos, fluxo × estoque da carteira, *point-in-time* da SCD 2 nos três fatos, sinistralidade em faixa, LGPD, plausibilidade clínica | 24 |
 | Unit tests: dedupe, padronização, vigência, faixa nas fronteiras, *point-in-time*, inadimplência | 6 |
 
 No gerador: 28 testes `pytest` (RN 63, documentos, R01/R03/R05, volumes, calibração, curva de custo por idade, zero
@@ -303,7 +303,7 @@ variação da carteira é entradas − saídas.
 ## Números da execução
 
 Última execução do zero (`make limpar && make all`, seed 42): `make all` em **52 s**, com
-`dbt build` em 19,9 s e `PASS=350 WARN=0 ERROR=0` (5 seeds, 33 modelos, 306 testes de dados, 6 unit tests).
+`dbt build` em 19,9 s e `PASS=351 WARN=0 ERROR=0` (5 seeds, 33 modelos, 307 testes de dados, 6 unit tests).
 
 | Origem (CSV) | Linhas | | Mart / auditoria | Linhas |
 |---|---:|---|---|---:|
