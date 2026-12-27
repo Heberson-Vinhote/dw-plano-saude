@@ -65,7 +65,8 @@
 (uma linha por mudança, com `data_inicio_vigencia`). Cada movimentação válida vira uma versão: `valido_de` = início
 da vigência e `valido_ate` = véspera do início da versão seguinte (ou 9999-12-31 na versão aberta). Um snapshot só
 captaria mudanças a partir da primeira execução, perdendo os dois anos de histórico. Os fatos ligam-se à versão
-vigente na data do evento (*point-in-time*, R04); evento anterior à primeira versão liga-se à versão 1.
+vigente na data do evento (*point-in-time*, R04); evento anterior à primeira versão liga-se à versão 1. O teste
+`assert_fatos_ligam_versao_vigente_do_beneficiario` confere isso nos três fatos.
 {% enddocs %}
 
 {% docs formula_sinistralidade %}
