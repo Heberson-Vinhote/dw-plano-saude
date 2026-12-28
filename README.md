@@ -302,8 +302,8 @@ variação da carteira é entradas − saídas.
 
 ## Números da execução
 
-Última execução do zero (`make limpar && make all`, seed 42): `make all` em **53 s**, com
-`dbt build` em 25,3 s e `PASS=353 WARN=0 ERROR=0` (5 seeds, 33 modelos, 309 testes de dados, 6 unit tests).
+Última execução do zero (`make limpar && make all`, seed 42): `make all` em **54 s**, com
+`dbt build` em 20,5 s e `PASS=353 WARN=0 ERROR=0` (5 seeds, 33 modelos, 309 testes de dados, 6 unit tests).
 
 | Origem (CSV) | Linhas | | Mart / auditoria | Linhas |
 |---|---:|---|---|---:|

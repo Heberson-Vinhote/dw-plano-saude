@@ -3,16 +3,19 @@
 -- - COMPETENCIA_DIA_1: a competência é o 1º dia do mês;
 -- - VENCIMENTO_FORA_DA_COMPETENCIA: o vencimento cai no mês da competência;
 -- - EM_ABERTO: valor_em_aberto = maior entre (emitido − pago) e 0;
--- - FLAGS: fl_pago = (pago >= emitido), fl_inadimplente = não fl_pago, fl_pago_a_maior = (pago > emitido);
+-- - FLAGS (R09): fl_pago = (pago >= emitido), fl_inadimplente = não fl_pago, fl_pago_a_maior = (pago > emitido);
 -- - PAGO_COM_ATRASO: fl_pago_com_atraso = pago e data de pagamento depois do vencimento;
--- - DIAS_ATRASO (R09): dias entre o vencimento e o pagamento (ou a data de corte, se não pago), no mínimo 0.
+-- - DIAS_ATRASO: dias entre o vencimento e o pagamento (ou a data de corte, se não pago), no mínimo 0.
 -- As datas vêm da dim_tempo pelo *_sk (o relationships já garante que cada chave existe).
 -- Pega chave de data trocada (ex.: competencia_sk montada com o vencimento, que dobra as linhas do
 -- agg_sinistralidade_mensal sem mudar nenhuma resposta) e flag ligada à coluna errada.
 -- Não depende do manifesto do gerador (valeria com dados reais).
 -- Limites: VENCIMENTO_FORA_DA_COMPETENCIA vale para a origem de hoje (vencimento no dia 10 da própria competência);
--- com uma operadora que vence no mês seguinte, essa regra teria de mudar. O teste confere a coerência da linha consigo
--- mesma, não se as datas e os valores de origem estão certos.
+-- com uma operadora que vence no mês seguinte, essa regra teria de mudar. FLAGS supõe que toda mensalidade já passou
+-- 30 dias do vencimento na data de corte (R09: inadimplente = não paga integralmente 30 dias depois do vencimento;
+-- hoje a não paga mais recente tem 52 dias de atraso); se a data_corte ou o vencimento mudarem, fl_inadimplente passa a
+-- depender do prazo e a regra teria de mudar. O teste confere a coerência da linha consigo mesma, não se as datas e os
+-- valores de origem estão certos.
 {{ config(severity = 'error') }}
 
 with mensalidades as (
@@ -38,21 +41,28 @@ with mensalidades as (
         on m.data_pagamento_sk = tp.data_sk
 ),
 
-esperados as (
+flags_esperados as (
     select
         *,
         greatest(valor_emitido - valor_pago, 0) as valor_em_aberto_esperado,
         valor_pago >= valor_emitido as fl_pago_esperado,
-        valor_pago > valor_emitido as fl_pago_a_maior_esperado,
+        valor_pago > valor_emitido as fl_pago_a_maior_esperado
+    from mensalidades
+),
+
+esperados as (
+    select
+        *,
+        fl_pago_esperado and data_pagamento > data_vencimento as fl_pago_com_atraso_esperado,
         greatest(
             date_diff(
                 'day',
                 data_vencimento,
-                case when valor_pago >= valor_emitido then data_pagamento else {{ data_corte() }} end
+                case when fl_pago_esperado then data_pagamento else {{ data_corte() }} end
             ),
             0
         ) as dias_atraso_esperado
-    from mensalidades
+    from flags_esperados
 ),
 
 violacoes as (
@@ -102,9 +112,9 @@ violacoes as (
         id_mensalidade,
         'PAGO_COM_ATRASO' as regra,
         cast(fl_pago_com_atraso as varchar) as observado,
-        cast(fl_pago_esperado and data_pagamento > data_vencimento as varchar) as esperado
+        cast(fl_pago_com_atraso_esperado as varchar) as esperado
     from esperados
-    where fl_pago_com_atraso is distinct from (fl_pago_esperado and data_pagamento > data_vencimento)
+    where fl_pago_com_atraso is distinct from fl_pago_com_atraso_esperado
 
     union all
 
