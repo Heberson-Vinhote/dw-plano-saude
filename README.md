@@ -8,7 +8,7 @@
 
 Data warehouse ponta a ponta, do dado bruto à resposta de negócio: **gerador de dados em Python → dbt + DuckDB
 (staging, intermediate, marts em estrela, auditoria) → 12 perguntas de negócio respondidas em SQL**, com contratos de
-dados, 315 testes no dbt, 28 testes no gerador, 76 testes nos scripts de apoio e reconciliação automática contra um
+dados, 317 testes no dbt, 28 testes no gerador, 76 testes nos scripts de apoio e reconciliação automática contra um
 manifesto de erros injetados. Tudo roda com **um comando** (`make all`), sem internet.
 
 **Sumário:** [Problema](#problema-de-negócio) · [Resultados em destaque](#resultados-em-destaque) ·
@@ -37,7 +37,7 @@ separa o dado confiável do que foi rejeitado ou corrigido, e responde a 12 perg
 | Inadimplência | **5,0%** do valor emitido |
 | Carteira ativa | **3.808 a 4.068** vidas por mês (4.068 em dez/2025) |
 | Internação + honorários | **36,4%** da despesa |
-| Testes | **315 no dbt** (309 de dados + 6 unit tests), **28 no gerador** e **76 nos scripts**, todos verdes |
+| Testes | **317 no dbt** (309 de dados + 8 unit tests), **28 no gerador** e **76 nos scripts**, todos verdes |
 
 - **A sinistralidade sobe com a idade.** Em 2025 vai de 69,4% (0 a 18 anos) e 67,1% (19 a 23, a menor) a 79,5%
   (59 ou mais). O custo per capita de 59+ é 6,9 vezes o de 0–18, e a mensalidade média, 6,1 vezes
@@ -265,9 +265,9 @@ quantidade injetada.
 | E04 | Dependente com titular cancelado e cancelamento nulo (20) | AJUSTAR por R03 | unit test de vigência; `assert_dependente_nao_sobrevive_ao_titular` |
 | E05 | Dependente órfão (5) e, em cascata, 85 guias, 120 mensalidades e 5 movimentações | REJEITAR | reconciliação |
 | E06 | Mensalidade depois do fim da cobertura (240) | REJEITAR | reconciliação |
-| E07 / E08 | Atendimento fora da vigência com glosa total (692 guias) / pago (30) | SINALIZAR (+ pagamento indevido) | sinalizações; pagamentos indevidos |
-| E09 | Internação em plano ambulatorial: 32 glosadas, 8 pagas | SINALIZAR (R14) | sinalizações; pagamentos indevidos |
-| E10 / E11 | Glosa > apresentado (315 itens) / apresentado ≤ 0 (157) | REJEITAR | reconciliação; `assert_r10_...`; `valor_entre` |
+| E07 / E08 | Atendimento fora da vigência com glosa total (692 guias) / pago (30) | SINALIZAR (+ pagamento indevido) | sinalizações; pagamentos indevidos; unit test de pagamento indevido |
+| E09 | Internação em plano ambulatorial: 32 glosadas, 8 pagas | SINALIZAR (R14) | sinalizações; pagamentos indevidos; unit test de pagamento indevido |
+| E10 / E11 | Glosa > apresentado (315 itens) / apresentado ≤ 0 (157) | REJEITAR | reconciliação; `assert_r10_...`; `valor_entre`; unit test de rejeição |
 | E12 | Data fora do período (104) ou impossível, como `2025-02-30` (35) | REJEITAR | reconciliação |
 | E13 / E14 | Apresentação antes do atendimento (69) / beneficiário inexistente (69) | REJEITAR | reconciliação |
 | E15 | TUSS inexistente (157 itens) e prestador inexistente (69 guias) | SINALIZAR: membro `-1` | `relationships`; sinalizações |
@@ -281,12 +281,12 @@ Além dos erros injetados, o DW confere a **plausibilidade clínica**: o teste s
 parto e ginecologia só em mulheres em idade compatível, próstata e PSA só em homens adultos, pediatria só de 0 a 18
 anos, UTI neonatal só antes de 1 ano etc.) e exige zero violações; o `pytest` do gerador exige o mesmo nos CSVs.
 
-| Testes no dbt (315, todos verdes) | Qtd. |
+| Testes no dbt (317, todos verdes) | Qtd. |
 |---|---:|
 | `not_null` / `unique` / `relationships` / `accepted_values` | 126 / 43 / 36 / 33 |
 | Genéricos próprios: `valor_entre`, `expressao_verdadeira`, `combinacao_unica`, `vigencias_sem_sobreposicao`, `uma_versao_atual` | 17 / 14 / 10 / 2 / 2 |
 | Singulares: R10, R11, dependente × titular, RN 63, reconciliações, agregado × fatos, fluxo × estoque da carteira, *point-in-time* da SCD 2 nos três fatos, sinistralidade em faixa, LGPD, plausibilidade clínica, coerência interna dos fatos (chaves de data e colunas derivadas) | 26 |
-| Unit tests: dedupe, padronização, vigência, faixa nas fronteiras, *point-in-time*, inadimplência | 6 |
+| Unit tests: dedupe, padronização, vigência, faixa nas fronteiras, *point-in-time*, inadimplência, rejeição do item (R10/R11), pagamento indevido (R13/R14) | 8 |
 
 No gerador: 28 testes `pytest` (RN 63, documentos, R01/R03/R05, volumes, calibração, curva de custo por idade, zero
 procedimento incompatível com sexo ou idade, R10/R11, manifesto, reprodutibilidade), `ruff` sem erros e `sha256`
@@ -302,8 +302,8 @@ variação da carteira é entradas − saídas.
 
 ## Números da execução
 
-Última execução do zero (`make limpar && make all`, seed 42): `make all` em **54 s**, com
-`dbt build` em 20,5 s e `PASS=353 WARN=0 ERROR=0` (5 seeds, 33 modelos, 309 testes de dados, 6 unit tests).
+Última execução do zero (`make limpar && make all`, seed 42): `make all` em **36 s**, com
+`dbt build` em 14,8 s e `PASS=355 WARN=0 ERROR=0` (5 seeds, 33 modelos, 309 testes de dados, 8 unit tests).
 
 | Origem (CSV) | Linhas | | Mart / auditoria | Linhas |
 |---|---:|---|---|---:|
