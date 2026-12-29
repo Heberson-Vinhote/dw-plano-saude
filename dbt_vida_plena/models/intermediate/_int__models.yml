@@ -279,3 +279,92 @@ unit_tests:
         - {id_mensalidade: M4, fl_inadimplente: false, fl_pago_com_atraso: true, fl_pago_a_maior: false, dias_atraso: 45, valor_em_aberto: 0.00, motivo_rejeicao: null}
         - {id_mensalidade: M5, fl_inadimplente: false, fl_pago_com_atraso: false, fl_pago_a_maior: true, dias_atraso: 0, valor_em_aberto: 0.00, motivo_rejeicao: null}
         - {id_mensalidade: M6, fl_inadimplente: false, fl_pago_com_atraso: false, fl_pago_a_maior: false, dias_atraso: 0, valor_em_aberto: 0.00, motivo_rejeicao: MENSALIDADE_FORA_VIGENCIA}
+
+  - name: ut_utilizacao_rejeicao_r10_r11
+    description: "B14 / R10 / R11: cada motivo de rejeição do item na fronteira, com o caso válido logo ao lado, e a rejeição herdada da guia (inválida ou inexistente). A massa gerada não traz QUANTIDADE_INVALIDA, VALOR_GLOSADO_INVALIDO nem PAGAMENTO_INCONSISTENTE, então só este teste exercita esses ramos."
+    model: int_utilizacao__validada
+    given:
+      - input: ref('stg_origem__guia_itens')
+        rows:
+          - {numero_guia: G1, seq_item: 1, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: PAGO, data_pagamento: 2025-03-20, valor_pago: 100.00}     # válido, pago
+          - {numero_guia: G1, seq_item: 2, cod_tuss: T1, quantidade: 1, valor_apresentado: 0.00, valor_glosado: 0.00, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}        # apresentado 0
+          - {numero_guia: G1, seq_item: 3, cod_tuss: T1, quantidade: 0, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}      # quantidade 0
+          - {numero_guia: G1, seq_item: 4, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: -0.01, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}     # glosa negativa
+          - {numero_guia: G1, seq_item: 5, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 100.01, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}    # glosa 1 centavo acima
+          - {numero_guia: G1, seq_item: 6, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 100.00, status_item: PAGO, data_pagamento: 2025-03-20, valor_pago: 0.00}  # glosa total: válido
+          - {numero_guia: G1, seq_item: 7, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: PAGO, data_pagamento: 2025-03-20, valor_pago: 99.98}   # pago 2 centavos abaixo
+          - {numero_guia: G1, seq_item: 8, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: PAGO, data_pagamento: 2025-03-20, valor_pago: 99.99}   # 1 centavo abaixo: válido
+          - {numero_guia: G1, seq_item: 9, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: PAGO, data_pagamento: 2025-03-05, valor_pago: 100.00}  # pago antes da apresentação
+          - {numero_guia: G1, seq_item: 10, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: PAGO, data_pagamento: 2025-03-10, valor_pago: 100.00} # pago no dia da apresentação: válido
+          - {numero_guia: G1, seq_item: 11, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: PAGO, data_pagamento: null, valor_pago: 100.00}       # PAGO sem data
+          - {numero_guia: G1, seq_item: 12, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: A_PAGAR, data_pagamento: 2025-03-20, valor_pago: 0.00} # A_PAGAR com data
+          - {numero_guia: G1, seq_item: 13, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: A_PAGAR, data_pagamento: null, valor_pago: null}      # A_PAGAR com pago nulo: válido
+          - {numero_guia: G1, seq_item: 14, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: null, data_pagamento: null, valor_pago: 0.00}         # status nulo
+          - {numero_guia: G2, seq_item: 1, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: PAGO, data_pagamento: 2025-03-20, valor_pago: 100.00}  # guia inválida
+          - {numero_guia: G9, seq_item: 1, cod_tuss: T1, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, status_item: PAGO, data_pagamento: 2025-03-20, valor_pago: 100.00}  # guia inexistente
+      - input: ref('int_guias__enriquecida')
+        rows:
+          - {numero_guia: G1, tipo_guia: CONSULTA, segmentacao: AMB_HOSP_OBST, data_atendimento: 2025-03-01, data_apresentacao: 2025-03-10, fl_atendimento_fora_vigencia: false, fl_valida: true, motivo_rejeicao: null}
+          - {numero_guia: G2, tipo_guia: CONSULTA, segmentacao: AMB_HOSP_OBST, data_atendimento: 2025-03-01, data_apresentacao: 2025-03-10, fl_atendimento_fora_vigencia: false, fl_valida: false, motivo_rejeicao: DATA_INVALIDA}
+      - input: ref('stg_origem__procedimentos')
+        rows:
+          - {cod_tuss: T1, grupo: CONSULTA}
+    expect:
+      rows:
+        - {numero_guia: G1, seq_item: 1, motivo_rejeicao: null, fonte_rejeicao: null, fl_valido: true}
+        - {numero_guia: G1, seq_item: 2, motivo_rejeicao: VALOR_APRESENTADO_INVALIDO, fonte_rejeicao: guia_itens, fl_valido: false}
+        - {numero_guia: G1, seq_item: 3, motivo_rejeicao: QUANTIDADE_INVALIDA, fonte_rejeicao: guia_itens, fl_valido: false}
+        - {numero_guia: G1, seq_item: 4, motivo_rejeicao: VALOR_GLOSADO_INVALIDO, fonte_rejeicao: guia_itens, fl_valido: false}
+        - {numero_guia: G1, seq_item: 5, motivo_rejeicao: GLOSA_MAIOR_QUE_APRESENTADO, fonte_rejeicao: guia_itens, fl_valido: false}
+        - {numero_guia: G1, seq_item: 6, motivo_rejeicao: null, fonte_rejeicao: null, fl_valido: true}
+        - {numero_guia: G1, seq_item: 7, motivo_rejeicao: PAGAMENTO_INCONSISTENTE, fonte_rejeicao: guia_itens, fl_valido: false}
+        - {numero_guia: G1, seq_item: 8, motivo_rejeicao: null, fonte_rejeicao: null, fl_valido: true}
+        - {numero_guia: G1, seq_item: 9, motivo_rejeicao: PAGAMENTO_INCONSISTENTE, fonte_rejeicao: guia_itens, fl_valido: false}
+        - {numero_guia: G1, seq_item: 10, motivo_rejeicao: null, fonte_rejeicao: null, fl_valido: true}
+        - {numero_guia: G1, seq_item: 11, motivo_rejeicao: PAGAMENTO_INCONSISTENTE, fonte_rejeicao: guia_itens, fl_valido: false}
+        - {numero_guia: G1, seq_item: 12, motivo_rejeicao: PAGAMENTO_INCONSISTENTE, fonte_rejeicao: guia_itens, fl_valido: false}
+        - {numero_guia: G1, seq_item: 13, motivo_rejeicao: null, fonte_rejeicao: null, fl_valido: true}
+        - {numero_guia: G1, seq_item: 14, motivo_rejeicao: PAGAMENTO_INCONSISTENTE, fonte_rejeicao: guia_itens, fl_valido: false}
+        - {numero_guia: G2, seq_item: 1, motivo_rejeicao: DATA_INVALIDA, fonte_rejeicao: guias, fl_valido: false}
+        - {numero_guia: G9, seq_item: 1, motivo_rejeicao: GUIA_INEXISTENTE, fonte_rejeicao: guia_itens, fl_valido: false}
+
+  - name: ut_utilizacao_pagamento_indevido_r13_r14
+    description: "B14 / R13 / R14: fora da vigência ou sem cobertura só deixa de ser pagamento indevido com glosa total e o motivo certo (BENEFICIARIO_INATIVO / SEM_COBERTURA); sem cobertura exige guia de internação, plano AMBULATORIAL e grupo INTERNACAO ou CIRURGIA. A massa gerada sempre glosa esses casos por inteiro e com o motivo certo, então só este teste separa as condições."
+    model: int_utilizacao__validada
+    given:
+      - input: ref('stg_origem__guia_itens')
+        rows:
+          - {numero_guia: GF, seq_item: 1, cod_tuss: TC, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 100.00, motivo_glosa: BENEFICIARIO_INATIVO, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}     # glosa total, motivo certo
+          - {numero_guia: GF, seq_item: 2, cod_tuss: TC, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 100.00, motivo_glosa: DOCUMENTACAO_INCOMPLETA, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}  # motivo errado
+          - {numero_guia: GF, seq_item: 3, cod_tuss: TC, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 99.99, motivo_glosa: BENEFICIARIO_INATIVO, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}      # glosa parcial
+          - {numero_guia: GA, seq_item: 1, cod_tuss: TI, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 100.00, motivo_glosa: SEM_COBERTURA, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}            # glosa total, motivo certo
+          - {numero_guia: GA, seq_item: 2, cod_tuss: TX, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, motivo_glosa: null, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}                       # CIRURGIA sem glosa
+          - {numero_guia: GA, seq_item: 3, cod_tuss: TI, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 100.00, motivo_glosa: VALOR_ACIMA_TABELA, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}       # motivo errado
+          - {numero_guia: GA, seq_item: 4, cod_tuss: TI, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 99.99, motivo_glosa: SEM_COBERTURA, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}             # glosa parcial
+          - {numero_guia: GA, seq_item: 5, cod_tuss: TE, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, motivo_glosa: null, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}                       # EXAME: coberto
+          - {numero_guia: GC, seq_item: 1, cod_tuss: TX, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, motivo_glosa: null, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}                       # guia de consulta
+          - {numero_guia: GH, seq_item: 1, cod_tuss: TI, quantidade: 1, valor_apresentado: 100.00, valor_glosado: 0.00, motivo_glosa: null, status_item: A_PAGAR, data_pagamento: null, valor_pago: 0.00}                       # plano hospitalar
+      - input: ref('int_guias__enriquecida')
+        rows:
+          - {numero_guia: GF, tipo_guia: CONSULTA, segmentacao: AMB_HOSP_OBST, data_atendimento: 2025-03-01, data_apresentacao: 2025-03-10, fl_atendimento_fora_vigencia: true, fl_valida: true, motivo_rejeicao: null}
+          - {numero_guia: GA, tipo_guia: INTERNACAO, segmentacao: AMBULATORIAL, data_atendimento: 2025-03-01, data_apresentacao: 2025-03-10, fl_atendimento_fora_vigencia: false, fl_valida: true, motivo_rejeicao: null}
+          - {numero_guia: GC, tipo_guia: CONSULTA, segmentacao: AMBULATORIAL, data_atendimento: 2025-03-01, data_apresentacao: 2025-03-10, fl_atendimento_fora_vigencia: false, fl_valida: true, motivo_rejeicao: null}
+          - {numero_guia: GH, tipo_guia: INTERNACAO, segmentacao: AMB_HOSP_OBST, data_atendimento: 2025-03-01, data_apresentacao: 2025-03-10, fl_atendimento_fora_vigencia: false, fl_valida: true, motivo_rejeicao: null}
+      - input: ref('stg_origem__procedimentos')
+        rows:
+          - {cod_tuss: TC, grupo: CONSULTA}
+          - {cod_tuss: TI, grupo: INTERNACAO}
+          - {cod_tuss: TX, grupo: CIRURGIA}
+          - {cod_tuss: TE, grupo: EXAME}
+    expect:
+      rows:
+        - {numero_guia: GF, seq_item: 1, fl_sem_cobertura: false, fl_pagamento_indevido: false, fl_valido: true}
+        - {numero_guia: GF, seq_item: 2, fl_sem_cobertura: false, fl_pagamento_indevido: true, fl_valido: true}
+        - {numero_guia: GF, seq_item: 3, fl_sem_cobertura: false, fl_pagamento_indevido: true, fl_valido: true}
+        - {numero_guia: GA, seq_item: 1, fl_sem_cobertura: true, fl_pagamento_indevido: false, fl_valido: true}
+        - {numero_guia: GA, seq_item: 2, fl_sem_cobertura: true, fl_pagamento_indevido: true, fl_valido: true}
+        - {numero_guia: GA, seq_item: 3, fl_sem_cobertura: true, fl_pagamento_indevido: true, fl_valido: true}
+        - {numero_guia: GA, seq_item: 4, fl_sem_cobertura: true, fl_pagamento_indevido: true, fl_valido: true}
+        - {numero_guia: GA, seq_item: 5, fl_sem_cobertura: false, fl_pagamento_indevido: false, fl_valido: true}
+        - {numero_guia: GC, seq_item: 1, fl_sem_cobertura: false, fl_pagamento_indevido: false, fl_valido: true}
+        - {numero_guia: GH, seq_item: 1, fl_sem_cobertura: false, fl_pagamento_indevido: false, fl_valido: true}
