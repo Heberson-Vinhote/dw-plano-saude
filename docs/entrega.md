@@ -120,6 +120,9 @@ de `.venv` quando essa pasta existe (`make instalar` a cria); senão, os do `PAT
    - `QUANTIDADE_INVALIDA`, `VALOR_GLOSADO_INVALIDO`, `PAGAMENTO_INCONSISTENTE` (R10/R11), `GUIA_INEXISTENTE`
      (item sem guia) e `PLANO_INCOMPATIVEL_CONTRATO` (R05) existem como regras defensivas e têm 0 registros nestes
      dados;
+   - `PLANO_INCOMPATIVEL_CONTRATO` continua com 0 registros, mas desde 30/12/2026 é exercitada pelo unit test
+     `ut_movimentacoes_motivos_e_r05`; a comparação é nula-segura (`is distinct from`), então contrato sem tipo de
+     contratação conta como incompatível;
    - `DATA_INVALIDA` também cobre a data de alta inválida ou anterior ao atendimento na internação (R12) e a adesão
      ou vigência nula;
    - `DATA_FORA_DO_PERIODO` também cobre apresentação depois da data de corte.
@@ -224,3 +227,10 @@ Formato: achado → o que mudou → evidência. Os números são da execução d
 - **21/12/2026 — Integração contínua**: `.github/workflows/ci.yml` roda `make instalar`, `make all`, `make verificar`
   e confere que nada mudou no repositório (`git diff --exit-code` e `git status --porcelain` vazio, o que pega
   também arquivo novo não rastreado) no GitHub Actions a cada push na `main` e a cada PR; selo de status no README.
+- **30/12/2026 — R05 nula-segura e unit test das movimentações**: em `int_movimentacoes__validada`, a R05 comparava
+  os tipos com `<>`; com o tipo do contrato nulo, a comparação dava NULL e a movimentação passava como válida sem a
+  checagem. Agora usa `is distinct from`. O unit test `ut_movimentacoes_motivos_e_r05` cobre os 4 motivos e a ordem
+  entre eles (9 casos: válida, plano de outro tipo, plano inexistente, contrato inexistente, contrato sem tipo,
+  contrato sem tipo com plano inexistente, beneficiário inexistente, beneficiário rejeitado e data nula). Sem a
+  correção, ele falha no caso do contrato sem tipo. A massa gerada não tem contrato sem tipo, então nenhum número de
+  `docs/resultados.md` muda; `dbt build` passa a `PASS=356` (309 testes de dados + 9 unit tests).
