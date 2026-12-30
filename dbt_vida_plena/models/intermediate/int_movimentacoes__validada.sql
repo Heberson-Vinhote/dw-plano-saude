@@ -1,4 +1,5 @@
-{#- Movimentações de plano com destino: só as de beneficiários válidos e plano compatível com o contrato (R05) seguem para a SCD 2. -#}
+{#- Movimentações de plano com destino: só as de beneficiários válidos e plano compatível com o contrato (R05) seguem para a SCD 2.
+    A R05 compara com `is distinct from` (nula-segura): contrato sem tipo de contratação conta como incompatível. -#}
 with movimentacoes as (
     select * from {{ ref('stg_origem__movimentacoes_plano') }}
 ),
@@ -27,7 +28,7 @@ transformacao as (
             when b.id_beneficiario is null then 'BENEFICIARIO_INEXISTENTE'
             when not b.fl_valido then 'BENEFICIARIO_REJEITADO'
             when m.data_inicio_vigencia is null then 'DATA_INVALIDA'
-            when p.cod_plano is null or c.id_contrato is null or p.tipo_contratacao <> c.tipo_contratacao
+            when p.cod_plano is null or c.id_contrato is null or p.tipo_contratacao is distinct from c.tipo_contratacao
                 then 'PLANO_INCOMPATIVEL_CONTRATO'
         end as motivo_rejeicao
     from movimentacoes as m

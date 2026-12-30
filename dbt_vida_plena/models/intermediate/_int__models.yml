@@ -387,3 +387,44 @@ unit_tests:
         - {numero_guia: GC, seq_item: 1, fl_sem_cobertura: false, fl_pagamento_indevido: false, fl_valido: true}
         - {numero_guia: GH, seq_item: 1, fl_sem_cobertura: false, fl_pagamento_indevido: false, fl_valido: true}
         - {numero_guia: GX, seq_item: 1, fl_sem_cobertura: true, fl_pagamento_indevido: true, fl_valido: true}
+
+  - name: ut_movimentacoes_motivos_e_r05
+    description: "B12 / R05: cada motivo de rejeição da movimentação e a ordem entre eles. Plano de outro tipo, plano inexistente, contrato inexistente e contrato sem tipo (nulo) contam como plano incompatível; beneficiário inexistente, beneficiário rejeitado e data nula vêm antes da R05. A massa gerada só traz BENEFICIARIO_REJEITADO, então só este teste exercita os outros ramos."
+    model: int_movimentacoes__validada
+    given:
+      - input: ref('stg_origem__movimentacoes_plano')
+        rows:
+          - {id_movimentacao: MV1, id_beneficiario: B1, cod_plano: P_IND, data_inicio_vigencia: 2024-01-01, tipo_movimento: INCLUSAO}       # válida: plano e contrato do mesmo tipo
+          - {id_movimentacao: MV2, id_beneficiario: B1, cod_plano: P_EMP, data_inicio_vigencia: 2024-06-01, tipo_movimento: MUDANCA_PLANO}  # plano de outro tipo
+          - {id_movimentacao: MV3, id_beneficiario: B1, cod_plano: P_XX, data_inicio_vigencia: 2024-06-01, tipo_movimento: MUDANCA_PLANO}   # plano inexistente
+          - {id_movimentacao: MV4, id_beneficiario: B4, cod_plano: P_IND, data_inicio_vigencia: 2024-01-01, tipo_movimento: INCLUSAO}       # contrato inexistente
+          - {id_movimentacao: MV5, id_beneficiario: B3, cod_plano: P_IND, data_inicio_vigencia: 2024-01-01, tipo_movimento: INCLUSAO}       # contrato sem tipo
+          - {id_movimentacao: MV6, id_beneficiario: B3, cod_plano: P_XX, data_inicio_vigencia: 2024-06-01, tipo_movimento: MUDANCA_PLANO}   # contrato sem tipo e plano inexistente
+          - {id_movimentacao: MV7, id_beneficiario: B9, cod_plano: P_IND, data_inicio_vigencia: 2024-01-01, tipo_movimento: INCLUSAO}       # beneficiário inexistente
+          - {id_movimentacao: MV8, id_beneficiario: B2, cod_plano: P_EMP, data_inicio_vigencia: 2024-01-01, tipo_movimento: INCLUSAO}       # beneficiário rejeitado e plano incompatível
+          - {id_movimentacao: MV9, id_beneficiario: B1, cod_plano: P_EMP, data_inicio_vigencia: null, tipo_movimento: MUDANCA_PLANO}        # data nula e plano incompatível
+      - input: ref('int_beneficiarios__vigencia')
+        rows:
+          - {id_beneficiario: B1, id_contrato: C1, fl_valido: true}
+          - {id_beneficiario: B2, id_contrato: C1, fl_valido: false}
+          - {id_beneficiario: B3, id_contrato: C2, fl_valido: true}
+          - {id_beneficiario: B4, id_contrato: C9, fl_valido: true}
+      - input: ref('stg_origem__planos')
+        rows:
+          - {cod_plano: P_IND, tipo_contratacao: INDIVIDUAL}
+          - {cod_plano: P_EMP, tipo_contratacao: COLETIVO_EMPRESARIAL}
+      - input: ref('stg_origem__contratos')
+        rows:
+          - {id_contrato: C1, tipo_contratacao: INDIVIDUAL}
+          - {id_contrato: C2, tipo_contratacao: null}
+    expect:
+      rows:
+        - {id_movimentacao: MV1, id_contrato: C1, fl_valido: true, motivo_rejeicao: null}
+        - {id_movimentacao: MV2, id_contrato: C1, fl_valido: false, motivo_rejeicao: PLANO_INCOMPATIVEL_CONTRATO}
+        - {id_movimentacao: MV3, id_contrato: C1, fl_valido: false, motivo_rejeicao: PLANO_INCOMPATIVEL_CONTRATO}
+        - {id_movimentacao: MV4, id_contrato: C9, fl_valido: false, motivo_rejeicao: PLANO_INCOMPATIVEL_CONTRATO}
+        - {id_movimentacao: MV5, id_contrato: C2, fl_valido: false, motivo_rejeicao: PLANO_INCOMPATIVEL_CONTRATO}
+        - {id_movimentacao: MV6, id_contrato: C2, fl_valido: false, motivo_rejeicao: PLANO_INCOMPATIVEL_CONTRATO}
+        - {id_movimentacao: MV7, id_contrato: null, fl_valido: false, motivo_rejeicao: BENEFICIARIO_INEXISTENTE}
+        - {id_movimentacao: MV8, id_contrato: C1, fl_valido: false, motivo_rejeicao: BENEFICIARIO_REJEITADO}
+        - {id_movimentacao: MV9, id_contrato: C1, fl_valido: false, motivo_rejeicao: DATA_INVALIDA}
